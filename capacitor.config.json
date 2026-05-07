@@ -1,0 +1,5 @@
+{
+  "appId": "com.notees.app",
+  "appName": "Notees",
+  "webDir": "src/renderer/dist"
+}
