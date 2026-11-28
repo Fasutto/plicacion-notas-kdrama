@@ -12,6 +12,7 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   const [loading, setLoading] = useState(false)
   const timeoutRef = useRef(null)
   const wrapperRef = useRef(null)
+  const justSelected = useRef(false)
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -24,6 +25,12 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   }, [])
 
   useEffect(() => {
+    // Si acabamos de seleccionar un ítem, no buscamos de nuevo
+    if (justSelected.current) {
+      justSelected.current = false
+      return
+    }
+
     if (value && value.length >= 2) {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       
@@ -84,12 +91,21 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   }
 
   function handleSelect(item) {
+    justSelected.current = true // Bloqueamos la siguiente búsqueda
     onChange(item.title)
-    setShowSuggestions(false)
+    setSuggestions([]) // Limpiamos las sugerencias
+    setShowSuggestions(false) // Cerramos la lista
+    
+    // Quitar el foco del input para cerrar el teclado en móvil
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
     if (onSelectItem) {
       onSelectItem(item)
     }
   }
+
 
   return (
     <div className="autocomplete-wrapper" ref={wrapperRef} style={{ width: '100%' }}>

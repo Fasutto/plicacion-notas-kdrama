@@ -6,6 +6,7 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.9);
+  -webkit-backdrop-filter: blur(15px);
   backdrop-filter: blur(15px);
   display: flex;
   align-items: center;
@@ -50,6 +51,7 @@
   top: 24px;
   right: 24px;
   background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -256,8 +258,66 @@
   font-size: 0.85rem;
 }
 
+.detail-actions {
+  display: flex;
+  gap: 12px;
+}
+
+
+.btn-share-orange {
+  background: var(--primary);
+  color: var(--bg-main);
+  border: none;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(var(--primary-rgb), 0.3);
+}
+
+.btn-share-orange:hover {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(var(--primary-rgb), 0.45);
+}
+
+.btn-share-orange:active {
+  transform: scale(0.96);
+}
+
+.btn-edit-orange {
+  background: #ff9800;
+  color: #fff;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(255, 152, 0, 0.3);
+}
+
+.btn-edit-orange:hover {
+  background: #f57c00;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255, 152, 0, 0.4);
+}
+
+.btn-edit-orange:active {
+  transform: scale(0.96);
+}
+
 .btn-delete-modern {
-  background: transparent;
+  background: rgba(255, 77, 77, 0.05);
   color: #ff4d4d;
   border: 1px solid rgba(255, 77, 77, 0.2);
   padding: 12px 20px;
@@ -276,7 +336,113 @@
   border-color: #ff4d4d;
 }
 
+/* Edit Form Styles */
+.edit-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: fadeIn 0.4s ease;
+}
+
+.edit-title {
+  font-size: 1.8rem;
+  font-weight: 800;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edit-field label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.edit-field textarea {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  color: var(--text-primary);
+  font-size: 1rem;
+  min-height: 120px;
+  resize: vertical;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.3s ease;
+}
+
+.edit-field textarea:focus {
+  border-color: var(--primary);
+}
+
+.score-badge {
+  color: var(--primary);
+  font-size: 1.2rem;
+  font-weight: 800;
+  margin-left: 8px;
+}
+
+.score-range {
+  width: 100%;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+
+.edit-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.btn-save-edit {
+  flex: 2;
+  background: var(--primary);
+  color: var(--bg-main);
+  border: none;
+  padding: 16px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+}
+
+.btn-save-edit:hover {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+}
+
+.btn-cancel-edit {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-cancel-edit:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(40px); }
   to { opacity: 1; transform: translateY(0); }
 }
+

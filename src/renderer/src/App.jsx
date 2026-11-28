@@ -13,40 +13,87 @@ import { Menu } from 'lucide-react'
 
 export default function App() {
   const [view, setView] = useState('home')
-  const [history, setHistory] = useState(['home'])
   const [categories, setCategories] = useState([])
   const [recent, setRecent] = useState([])
   const [selectedReview, setSelectedReview] = useState(null)
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all')
-  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark')
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem('theme') || 'system'
+  })
+
+  // Calculamos el tema real que se debe aplicar
+  const [resolvedTheme, setResolvedTheme] = useState('dark')
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    
+    const updateTheme = () => {
+      if (theme === 'system') {
+        setResolvedTheme(mediaQuery.matches ? 'dark' : 'light')
+      } else {
+        setResolvedTheme(theme)
+      }
+    }
+
+    updateTheme()
+    
+    const handleChange = () => {
+      if (theme === 'system') updateTheme()
+    }
+
+    mediaQuery.addEventListener('change', handleChange)
+    return () => mediaQuery.removeEventListener('change', handleChange)
+  }, [theme])
+
+  useEffect(() => {
+    localStorage.setItem('theme', theme)
+    // Aplicamos la clase al body
+    if (resolvedTheme === 'light') {
+      document.body.classList.add('light-theme')
+    } else {
+      document.body.classList.remove('light-theme')
+    }
+  }, [theme, resolvedTheme])
+
+  const toggleTheme = () => {
+    const modes = ['light', 'dark', 'system']
+    const currentIndex = modes.indexOf(theme)
+    const nextIndex = (currentIndex + 1) % modes.length
+    setTheme(modes[nextIndex])
+  }
+
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const handleNavigate = useCallback((newView) => {
     if (newView === view) return
-    setHistory(prev => [...prev, newView])
     setView(newView)
     if (window.innerWidth <= 768) setSidebarOpen(false)
+    const el = document.querySelector('.content')
+    if (el) el.scrollTop = 0
   }, [view])
 
   const handleBack = useCallback(() => {
+    // 1. Si hay una reseña abierta, cerrarla (esto nos mantiene en la vista actual)
     if (selectedReview) {
       setSelectedReview(null)
       return true
     }
+    
+    // 2. Si el menú lateral está abierto, cerrarlo
     if (sidebarOpen) {
       setSidebarOpen(false)
       return true
     }
-    if (history.length > 1) {
-      const newHistory = [...history]
-      newHistory.pop()
-      const prevView = newHistory[newHistory.length - 1]
-      setHistory(newHistory)
-      setView(prevView)
-      return true
+
+    // 3. Lógica de Nodo: Si NO estamos en Inicio, ir a Inicio
+    if (view !== 'home') {
+      setView('home')
+      return true // Indica que manejamos el evento y no debe salir de la app
     }
+
+    // 4. Si ya estamos en el Inicio, retornar false para salir de la app
     return false
-  }, [history, selectedReview, sidebarOpen])
+  }, [view, selectedReview, sidebarOpen])
 
   useEffect(() => {
     const backListener = CapApp.addListener('backButton', () => {
@@ -61,13 +108,6 @@ export default function App() {
     }
   }, [handleBack])
 
-  useEffect(() => {
-    localStorage.setItem('theme', theme)
-  }, [theme])
-
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'dark' ? 'light' : 'dark')
-  }
 
   // Swipe gesture for mobile
   const [touchStart, setTouchStart] = useState(null)
@@ -98,9 +138,14 @@ export default function App() {
   }
 
   useEffect(() => {
-    loadCategories()
-    loadRecent()
+    async function init() {
+      await dataService.seedCategories()
+      await loadCategories()
+      await loadRecent()
+    }
+    init()
   }, [])
+
 
   async function loadCategories() {
     const cats = await dataService.getCategories()
@@ -143,9 +188,12 @@ export default function App() {
       />
       <div className="content">
         {!sidebarOpen && (
-          <button className="sidebar-toggle-floating" onClick={() => setSidebarOpen(true)}>
-            <Menu size={24} />
-          </button>
+          <div 
+            className="sidebar-edge-trigger" 
+            onMouseEnter={() => window.innerWidth > 768 && setSidebarOpen(true)}
+            onClick={() => setSidebarOpen(true)}
+            title="Abrir menú"
+          />
         )}
         {view === 'home' && (
           <SearchView 
@@ -153,6 +201,7 @@ export default function App() {
             reviews={recent}
             onSelectReview={setSelectedReview}
             onNavigate={handleNavigate}
+            onToggleSidebar={() => setSidebarOpen(true)}
           />
         )}
         {view === 'categories' && (
@@ -160,10 +209,15 @@ export default function App() {
             categories={categories} 
             onRefresh={loadCategories}
             onSelectCategory={handleSelectCategory}
+            onToggleSidebar={() => setSidebarOpen(true)}
           />
         )}
         {view === 'add' && (
-          <AddReviewForm categories={categories} onSaved={() => { loadRecent(); handleNavigate('reviews') }} />
+          <AddReviewForm 
+            categories={categories} 
+            onSaved={() => { loadRecent(); handleNavigate('reviews') }} 
+            onToggleSidebar={() => setSidebarOpen(true)}
+          />
         )}
         {view === 'reviews' && (
           <RecentRatings 
@@ -172,9 +226,12 @@ export default function App() {
             onSelectReview={setSelectedReview}
             initialCategoryFilter={selectedCategoryFilter}
             onCategoryChange={() => setSelectedCategoryFilter('all')}
+            onNavigate={handleNavigate}
+            onToggleSidebar={() => setSidebarOpen(true)}
           />
         )}
       </div>
+
       
       {selectedReview && (
         <ReviewDetail 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Search, Film, List, PlusCircle, Folders, ChevronRight, Star } from 'lucide-react'
+import { Search, Film, List, PlusCircle, Folders, ChevronRight, Star, Menu } from 'lucide-react'
 
 function getScoreClass(score) {
   if (score >= 9) return 'score-high'
@@ -7,7 +7,7 @@ function getScoreClass(score) {
   return 'score-low'
 }
 
-export default function SearchView({ categories = [], reviews = [], onSelectReview, onNavigate }) {
+export default function SearchView({ categories = [], reviews = [], onSelectReview, onNavigate, onToggleSidebar }) {
   const [searchTerm, setSearchTerm] = useState('')
   const [imageUrls, setImageUrls] = useState({})
   const [filteredResults, setFilteredResults] = useState({ categories: [], reviews: [] })
@@ -38,30 +38,51 @@ export default function SearchView({ categories = [], reviews = [], onSelectRevi
       return
     }
 
-    const term = searchTerm.toLowerCase()
-    const filteredCats = categories.filter(cat => 
-      cat.name.toLowerCase().includes(term)
-    )
-    const filteredRevs = reviews.filter(rev => {
-      const titleMatch = rev.title.toLowerCase().includes(term)
-      const notesMatch = rev.notes && rev.notes.toLowerCase().includes(term)
-      
-      // Check category match (both from joined data or by looking up the ID)
-      const catName = rev.category || categories.find(c => c.id.toString() === rev.category_id?.toString())?.name
-      const categoryMatch = catName && catName.toLowerCase().includes(term)
+    const term = searchTerm.toLowerCase().trim()
+    
+    // Función de coincidencia inteligente
+    const matches = (text) => {
+      if (!text) return false
+      const lowerText = text.toLowerCase()
+      // 1. Coincidencia exacta o empieza por
+      if (lowerText.startsWith(term)) return true
+      // 2. Alguna palabra empieza por el término
+      const words = lowerText.split(/\s+/)
+      return words.some(word => word.startsWith(term))
+    }
 
-      return titleMatch || notesMatch || categoryMatch
+    const filteredCats = categories.filter(cat => matches(cat.name))
+    
+    const filteredRevs = reviews.filter(rev => {
+      const titleMatch = matches(rev.title)
+      
+      const catName = rev.category || categories.find(c => String(c.id) === String(rev.category_id))?.name
+      const categoryMatch = catName && matches(catName)
+
+      return titleMatch || categoryMatch
+    })
+
+
+    // Ordenar resultados: primero los que EMPIEZAN por el término
+    filteredRevs.sort((a, b) => {
+      const aStarts = a.title.toLowerCase().startsWith(term)
+      const bStarts = b.title.toLowerCase().startsWith(term)
+      if (aStarts && !bStarts) return -1
+      if (!aStarts && bStarts) return 1
+      return 0
     })
 
     setFilteredResults({ categories: filteredCats, reviews: filteredRevs })
   }, [searchTerm, categories, reviews])
 
+
   if (searchTerm.trim()) {
     return (
       <div className="search-view">
-        <div className="dashboard-search-card">
-          <div className="search-icon-box"><Search size={24} /></div>
+        <div className="search-bar-modern" style={{ marginBottom: '24px' }}>
+          <Search size={18} />
           <input 
+            type="text"
             placeholder="¿Qué estás buscando?" 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -105,15 +126,29 @@ export default function SearchView({ categories = [], reviews = [], onSelectRevi
                     </div>
                     <div className="review-content">
                       <strong className="review-title">{rev.title}</strong>
+                      {rev.notes && (
+                        <p className="review-note-snippet">
+                          {rev.notes.length > 60 ? rev.notes.substring(0, 60) + '...' : rev.notes}
+                        </p>
+                      )}
                     </div>
+
                   </div>
                 ))}
               </div>
             </div>
           ) : filteredResults.categories.length === 0 && (
-            <div className="empty-search">
-              <p>No se encontraron resultados para "{searchTerm}"</p>
+            <div className="no-results-empty-state">
+              <div className="empty-state-icon-box">
+                <Search size={48} />
+              </div>
+              <h3>Sin resultados</h3>
+              <p>No encontramos nada para "<strong>{searchTerm}</strong>". Prueba buscando un título, categoría o nota específica.</p>
+              <button className="btn-clear-filters-premium" onClick={() => setSearchTerm('')}>
+                Borrar búsqueda
+              </button>
             </div>
+
           )}
         </div>
       </div>
@@ -122,14 +157,17 @@ export default function SearchView({ categories = [], reviews = [], onSelectRevi
 
   return (
     <div className="dashboard-view">
-      <div className="dashboard-header">
-        <h1>Bienvenido a Notees</h1>
-        <p>Tu biblioteca personal de historias y emociones.</p>
+      <div className="dashboard-header" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <button onClick={onToggleSidebar} style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}>
+          <Menu size={28} />
+        </button>
+        <h1 style={{ color: 'var(--primary)', fontWeight: '800', margin: 0 }}>Notees</h1>
       </div>
 
-      <div className="dashboard-search-card">
-        <div className="search-icon-box"><Search size={24} /></div>
+      <div className="search-bar-modern" style={{ marginTop: '24px', marginBottom: '32px' }}>
+        <Search size={18} />
         <input 
+          type="text"
           placeholder="Busca un drama, una categoría o una nota..." 
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -186,7 +224,13 @@ export default function SearchView({ categories = [], reviews = [], onSelectRevi
               </div>
               <div className="review-content">
                 <strong className="review-title">{rev.title}</strong>
+                {rev.notes && (
+                  <p className="review-note-snippet">
+                    {rev.notes.length > 60 ? rev.notes.substring(0, 60) + '...' : rev.notes}
+                  </p>
+                )}
               </div>
+
             </div>
           ))}
         </div>

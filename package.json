@@ -7,16 +7,21 @@
   "scripts": {
     "start": "electron .",
     "dev:renderer": "cd src/renderer && vite",
-    "dev": "npx concurrently \"npm:dev:renderer\" \"npx wait-on http://localhost:5173 && electron .\"",
+    "dev": "npx concurrently \"pnpm:dev:renderer\" \"npx wait-on http://localhost:5173 && electron .\"",
     "build:renderer": "cd src/renderer && vite build",
-    "mobile:build": "npm run build:renderer && npx cap sync",
+    "mobile:build": "pnpm run build:renderer && npx cap sync",
     "mobile:open": "npx cap open android"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.0",
+    "@capacitor/filesystem": "^8.1.2",
+    "@capacitor/share": "^8.0.1",
     "@supabase/supabase-js": "^2.105.3",
+    "dexie": "^4.4.2",
     "electron-is-dev": "^2.0.0",
+    "html-to-image": "^1.11.13",
     "lucide-react": "^1.14.0",
+    "node-vibrant": "^4.0.4",
     "sql.js": "^1.10.3"
   },
   "devDependencies": {

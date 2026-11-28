@@ -44,29 +44,20 @@
   transform: scale(1.1);
 }
 
-.sidebar-toggle-floating {
+.sidebar-edge-trigger {
   position: fixed;
-  top: 24px;
-  left: 24px;
+  top: 0;
+  left: 0;
+  width: 15px;
+  height: 100vh;
   z-index: 1000;
-  background: var(--bg-card);
-  border: 1px solid var(--edge-light);
-  color: var(--text-primary);
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-sm);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  box-shadow: var(--shadow-ambient);
-  animation: fadeIn 0.3s ease;
+  background: linear-gradient(to right, rgba(0,0,0,0.1), transparent);
+  transition: opacity 0.3s ease;
 }
 
-.sidebar-toggle-floating:hover {
-  background: var(--primary);
-  color: var(--bg-main);
+.sidebar-edge-trigger:hover {
+  background: linear-gradient(to right, rgba(255,255,255,0.1), transparent);
 }
 
 .search-results {
@@ -125,18 +116,13 @@
     opacity: 1 !important;
   }
 
-  .sidebar-toggle-floating {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    width: 44px;
-    height: 44px;
+  .sidebar-edge-trigger {
+    width: 20px; /* Un poco más grueso en móvil para el tacto, aunque el swipe es lo principal */
   }
 
   /* Alineación del buscador con el botón */
   .search-header {
-    padding: 20px !important;
-    margin-top: 60px; /* Dejar espacio para el botón flotante */
+    margin-top: 0 !important;
   }
 
   .search-input-wrapper {
@@ -144,9 +130,19 @@
   }
 
   .content {
-    padding: 80px 16px 24px 16px !important;
+    padding: 24px 16px 24px 16px !important;
     width: 100vw;
     flex: none;
+  }
+
+  /* Compact headers since button is removed */
+  .dashboard-header, .reviews-list-header, .page-header, .form-header {
+    min-height: 44px;
+    margin-bottom: 24px !important;
+  }
+  
+  .dashboard-header h1, .reviews-list-header h2, .page-header h1, .form-header h2 {
+    font-size: 1.8rem !important;
   }
 
   .card {
@@ -207,6 +203,7 @@
     font-size: 0.75em !important;
     padding: 4px 10px !important;
     background: rgba(0,0,0,0.6) !important;
+    -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     border-radius: 4px;
     border: 1px solid rgba(255,255,255,0.1);
@@ -232,6 +229,7 @@
     bottom: 0;
     background: rgba(0,0,0,0.5);
     z-index: 1500;
+    -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
 }

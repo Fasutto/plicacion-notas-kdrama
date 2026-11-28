@@ -1,8 +1,8 @@
-import { supabase } from './supabaseClient';
+import { db } from './db';
 
 /**
  * Data Service Abstraction Layer
- * Handles communication with Electron API or Cloud Fallback (Supabase)
+ * Handles high-capacity local storage (IndexedDB) for Mobile and fallback for Electron
  */
 
 const isElectron = !!window.api;
@@ -12,49 +12,35 @@ const dataService = {
   async getCategories() {
     if (isElectron) return await window.api.getCategories();
     
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .order('name', { ascending: true });
-    
-    if (error) throw error;
-    return data || [];
+    return await db.categories.toArray();
   },
 
   async addCategory(name) {
     if (isElectron) return await window.api.addCategory(name);
     
-    const { data, error } = await supabase
-      .from('categories')
-      .insert([{ name }])
-      .select()
-      .single();
-    
-    if (error) throw error;
-    return data;
+    const id = await db.categories.add({ 
+      name, 
+      created_at: new Date().toISOString() 
+    });
+    return { id, name };
   },
 
   async updateCategory(id, name) {
     if (isElectron) return await window.api.updateCategory({ id, name });
     
-    const { error } = await supabase
-      .from('categories')
-      .update({ name })
-      .eq('id', id);
-    
-    if (error) throw error;
+    await db.categories.update(Number(id), { name });
     return { success: true };
   },
 
   async deleteCategory(id) {
     if (isElectron) return await window.api.deleteCategory(id);
     
-    const { error } = await supabase
-      .from('categories')
-      .delete()
-      .eq('id', id);
+    const idNum = Number(id);
+    await db.categories.delete(idNum);
     
-    if (error) throw error;
+    // Desvincular reviews
+    await db.reviews.where('category_id').equals(id).modify({ category_id: null });
+    
     return { success: true };
   },
 
@@ -62,75 +48,57 @@ const dataService = {
   async getRecentReviews() {
     if (isElectron) return await window.api.getRecentReviews();
     
-    const { data, error } = await supabase
-      .from('reviews')
-      .select(`
-        *,
-        categories (
-          id,
-          name
-        )
-      `)
-      .order('created_at', { ascending: false });
+    const reviews = await db.reviews.orderBy('created_at').reverse().toArray();
+    const categories = await this.getCategories();
     
-    if (error) throw error;
-    
-    // Map to match the previous structure where category was flattened or handled
-    return (data || []).map(r => ({
-      ...r,
-      category: r.categories ? r.categories.name : null
-    }));
+    // Map to add category names
+    return reviews.map(r => {
+      const cat = categories.find(c => String(c.id) === String(r.category_id));
+      return {
+        ...r,
+        category: cat ? cat.name : null
+      };
+    });
   },
 
   async addReview(review) {
     if (isElectron) return await window.api.addReview(review);
     
-    const { data, error } = await supabase
-      .from('reviews')
-      .insert([{
-        title: review.title,
-        score: review.score,
-        notes: review.notes,
-        image_path: review.image_path,
-        category_id: review.category_id
-      }])
-      .select()
-      .single();
-    
-    if (error) throw error;
-    return { id: data.id };
+    const id = await db.reviews.add({ 
+      ...review, 
+      created_at: new Date().toISOString() 
+    });
+    return { id };
   },
 
   async deleteReview(id) {
     if (isElectron) return await window.api.deleteReview(id);
     
-    const { error } = await supabase
-      .from('reviews')
-      .delete()
-      .eq('id', id);
-    
-    if (error) throw error;
+    await db.reviews.delete(Number(id));
     return { success: true };
   },
+
+  async updateReview(id, data) {
+    if (isElectron) return await window.api.updateReview({ id, ...data });
+    
+    await db.reviews.update(Number(id), data);
+    return { success: true };
+  },
+
 
   async findReviewByTitle(title) {
     if (isElectron) return await window.api.findReviewByTitle(title);
     
-    const { data, error } = await supabase
-      .from('reviews')
-      .select('*')
-      .ilike('title', title)
-      .maybeSingle();
-    
-    if (error) throw error;
-    return data;
+    return await db.reviews
+      .where('title')
+      .equalsIgnoreCase(title)
+      .first();
   },
 
   // --- IMAGES ---
   async getImagePath(filename) {
     if (isElectron) return await window.api.getImagePath(filename);
     
-    // In cloud version, we usually use the URL directly from Supabase Storage or TMDB
     if (filename && (filename.startsWith('http') || filename.startsWith('data:'))) {
       return { path: filename, base64: null, mimeType: null };
     }
@@ -140,18 +108,39 @@ const dataService = {
   async saveImage(filename, base64) {
     if (isElectron) return await window.api.saveImage({ filename, base64 });
     
-    // For now, in web without storage setup, we could return base64
-    // or eventually use Supabase Storage. Let's stick to returning the data URL for now
-    // or just the base64 if it's what the app expects.
+    // En IndexedDB, podemos guardar el Base64 directamente sin miedo al límite de 5MB
     return { filename: `data:image/jpeg;base64,${base64}` };
   },
 
   async downloadImageFromUrl(url) {
     if (isElectron) return await window.api.downloadImageFromUrl(url);
     
-    // Web fallback: return the URL itself
     return { base64: null, success: true, url };
+  },
+
+  // --- SEEDING ---
+  async seedCategories() {
+    if (isElectron) return;
+    
+    const count = await db.categories.count();
+    if (count === 0) {
+      const defaults = [
+        'K-Drama',
+        'J-Drama',
+        'C-Drama',
+        'Anime',
+        'Película'
+      ];
+      for (const name of defaults) {
+        await this.addCategory(name);
+      }
+      return true;
+    }
+    return false;
   }
 };
 
+
 export default dataService;
+
+
