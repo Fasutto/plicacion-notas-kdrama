@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useState, useRef } from 'react'
 import dataService from '../services/dataService'
-import { Plus, Edit2, Trash2, Check, X, Folders, Film, Tv, Monitor, PlayCircle, Library, Clapperboard, Globe, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, Trash2, Folders, Film, Tv, Monitor, PlayCircle, Library, Clapperboard, Globe, ChevronLeft, ChevronRight, AlertCircle, X, Menu } from 'lucide-react'
 
 const getCategoryIcon = (categoryName) => {
   const name = (categoryName || '').toLowerCase()
@@ -12,13 +12,14 @@ const getCategoryIcon = (categoryName) => {
   return <Clapperboard size={40} />
 }
 
-export default function CategoriesView({ categories = [], onRefresh, onSelectCategory }) {
+export default function CategoriesView({ categories = [], onRefresh, onToggleSidebar }) {
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [editingName, setEditingName] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
+  const [confirmDelete, setConfirmDelete] = useState(null) // Categoría a eliminar
   const itemsPerPage = 9
+  
+  const longPressTimer = useRef(null)
 
   async function add(e) {
     e.preventDefault()
@@ -36,46 +37,31 @@ export default function CategoriesView({ categories = [], onRefresh, onSelectCat
     }
   }
 
-  function startEdit(cat, e) {
-    e.stopPropagation()
-    setEditingId(cat.id)
-    setEditingName(cat.name)
-  }
-
-  function cancelEdit() {
-    setEditingId(null)
-    setEditingName('')
-  }
-
-  async function saveEdit(id, e) {
-    e.stopPropagation()
-    if (!editingName.trim()) return
-    
+  async function handleDelete() {
+    if (!confirmDelete) return
     try {
-      await dataService.updateCategory(id, editingName.trim())
-      setEditingId(null)
-      setEditingName('')
+      await dataService.deleteCategory(confirmDelete.id)
+      setConfirmDelete(null)
       onRefresh()
     } catch (error) {
-      alert('Error al actualizar categoría: ' + error.message)
+      alert('Error al eliminar categoría: ' + error.message)
     }
   }
 
-  async function remove(cat, e) {
-    e.stopPropagation()
-    if (window.confirm(`¿Estás seguro de eliminar la categoría "${cat.name}"? Las valoraciones asociadas quedarán sin categoría.`)) {
-      try {
-        await dataService.deleteCategory(cat.id)
-        onRefresh()
-      } catch (error) {
-        alert('Error al eliminar categoría: ' + error.message)
+  // --- Lógica de Larga Presión ---
+  const handleTouchStart = (category) => {
+    longPressTimer.current = setTimeout(() => {
+      // Vibración opcional si está disponible (haptic feedback)
+      if (window.navigator && window.navigator.vibrate) {
+        window.navigator.vibrate(50)
       }
-    }
+      setConfirmDelete(category)
+    }, 600) // 600ms para considerar "larga presión"
   }
 
-  function handleCategoryClick(category) {
-    if (editingId !== category.id) {
-      onSelectCategory && onSelectCategory(category.name)
+  const handleTouchEnd = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current)
     }
   }
 
@@ -86,9 +72,11 @@ export default function CategoriesView({ categories = [], onRefresh, onSelectCat
 
   return (
     <div className="categories-page">
-      <div className="page-header">
-        <h1>Categorías</h1>
-        <p>Organiza tu biblioteca por países, géneros o formatos.</p>
+      <div className="page-header" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <button onClick={onToggleSidebar} style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}>
+          <Menu size={28} />
+        </button>
+        <h1 style={{ margin: 0 }}>Categorías</h1>
       </div>
 
       <div className="category-input-wrapper">
@@ -121,34 +109,15 @@ export default function CategoriesView({ categories = [], onRefresh, onSelectCat
             {paginatedCategories.map(c => (
               <div 
                 key={c.id} 
-                className={`category-item-modern ${editingId === c.id ? 'editing' : ''}`}
-                onClick={() => handleCategoryClick(c)}
+                className="category-item-modern clean"
+                onTouchStart={() => handleTouchStart(c)}
+                onTouchEnd={handleTouchEnd}
+                onMouseDown={() => handleTouchStart(c)} // Para pruebas en PC
+                onMouseUp={handleTouchEnd}
+                onMouseLeave={handleTouchEnd}
               >
-                {editingId === c.id ? (
-                  <div className="category-editing">
-                    <input
-                      className="category-edit-input"
-                      value={editingName}
-                      onChange={e => setEditingName(e.target.value)}
-                      onClick={e => e.stopPropagation()}
-                      onKeyPress={e => e.key === 'Enter' && saveEdit(c.id, e)}
-                      autoFocus
-                    />
-                    <div className="edit-actions">
-                      <button className="btn-icon-circle" onClick={(e) => saveEdit(c.id, e)}><Check size={16} /></button>
-                      <button className="btn-icon-circle" onClick={(e) => { e.stopPropagation(); cancelEdit(); }}><X size={16} /></button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="cat-actions">
-                      <button className="btn-cat-mini" onClick={(e) => startEdit(c, e)}><Edit2 size={12} /></button>
-                      <button className="btn-cat-mini del" onClick={(e) => remove(c, e)}><Trash2 size={12} /></button>
-                    </div>
-                    <div className="cat-icon-box">{getCategoryIcon(c.name)}</div>
-                    <span className="cat-name-label">{c.name}</span>
-                  </>
-                )}
+                <div className="cat-icon-box">{getCategoryIcon(c.name)}</div>
+                <span className="cat-name-label">{c.name}</span>
               </div>
             ))}
           </div>
@@ -174,6 +143,31 @@ export default function CategoriesView({ categories = [], onRefresh, onSelectCat
           )}
         </>
       )}
+
+      {/* Modal de Confirmación de Eliminación */}
+      {confirmDelete && (
+        <div className="modal-overlay" onClick={() => setConfirmDelete(null)}>
+          <div className="modal-confirm-delete" onClick={e => e.stopPropagation()}>
+            <div className="modal-icon-header">
+              <AlertCircle size={48} color="#ef4444" />
+            </div>
+            <h3>¿Eliminar categoría?</h3>
+            <p>
+              Estás a punto de borrar <strong>"{confirmDelete.name}"</strong>.<br />
+              Las valoraciones asociadas no se borrarán, pero se quedarán sin categoría.
+            </p>
+            <div className="modal-actions-vertical">
+              <button className="btn-modal-danger" onClick={handleDelete}>
+                <Trash2 size={18} /> Eliminar Categoría
+              </button>
+              <button className="btn-modal-cancel" onClick={() => setConfirmDelete(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
+

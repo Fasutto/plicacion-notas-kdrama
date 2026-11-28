@@ -1,157 +1,202 @@
-import { supabase } from './supabaseClient';
+import { db } from './db';
+import tauriBackend from './backend/tauri';
 
 /**
- * Data Service Abstraction Layer
- * Handles communication with Electron API or Cloud Fallback (Supabase)
+ * Capa de acceso a datos.
+ * - Escritorio (Tauri): delega todo al núcleo Rust vía IPC.
+ * - Móvil / Web (Capacitor / navegador): usa IndexedDB (Dexie).
  */
 
-const isElectron = !!window.api;
+const isTauriApp = () => tauriBackend.isAvailable();
+
+export function isLocalFilename(imagePath) {
+  return Boolean(
+    imagePath &&
+      !imagePath.startsWith('http://') &&
+      !imagePath.startsWith('https://') &&
+      !imagePath.startsWith('data:') &&
+      !imagePath.startsWith('asset:')
+  );
+}
 
 const dataService = {
+  isTauri: isTauriApp,
+
   // --- CATEGORIES ---
   async getCategories() {
-    if (isElectron) return await window.api.getCategories();
-    
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .order('name', { ascending: true });
-    
-    if (error) throw error;
-    return data || [];
+    if (isTauriApp()) return await tauriBackend.getCategories();
+    return await db.categories.toArray();
   },
 
   async addCategory(name) {
-    if (isElectron) return await window.api.addCategory(name);
-    
-    const { data, error } = await supabase
-      .from('categories')
-      .insert([{ name }])
-      .select()
-      .single();
-    
-    if (error) throw error;
-    return data;
+    if (isTauriApp()) return await tauriBackend.addCategory(name);
+    const id = await db.categories.add({
+      name,
+      created_at: new Date().toISOString(),
+    });
+    return { id, name };
   },
 
   async updateCategory(id, name) {
-    if (isElectron) return await window.api.updateCategory({ id, name });
-    
-    const { error } = await supabase
-      .from('categories')
-      .update({ name })
-      .eq('id', id);
-    
-    if (error) throw error;
+    if (isTauriApp()) return await tauriBackend.updateCategory(id, name);
+    await db.categories.update(Number(id), { name });
     return { success: true };
   },
 
   async deleteCategory(id) {
-    if (isElectron) return await window.api.deleteCategory(id);
-    
-    const { error } = await supabase
-      .from('categories')
-      .delete()
-      .eq('id', id);
-    
-    if (error) throw error;
+    if (isTauriApp()) return await tauriBackend.deleteCategory(id);
+    const idNum = Number(id);
+    await db.categories.delete(idNum);
+    await db.reviews.where('category_id').equals(id).modify({ category_id: null });
     return { success: true };
   },
 
   // --- REVIEWS ---
   async getRecentReviews() {
-    if (isElectron) return await window.api.getRecentReviews();
-    
-    const { data, error } = await supabase
-      .from('reviews')
-      .select(`
-        *,
-        categories (
-          id,
-          name
-        )
-      `)
-      .order('created_at', { ascending: false });
-    
-    if (error) throw error;
-    
-    // Map to match the previous structure where category was flattened or handled
-    return (data || []).map(r => ({
-      ...r,
-      category: r.categories ? r.categories.name : null
-    }));
+    if (isTauriApp()) return await tauriBackend.getRecentReviews();
+
+    const reviews = await db.reviews.orderBy('created_at').reverse().toArray();
+    const categories = await this.getCategories();
+
+    return reviews.map((r) => {
+      const cat = categories.find((c) => String(c.id) === String(r.category_id));
+      return {
+        ...r,
+        category: cat ? cat.name : null,
+      };
+    });
   },
 
   async addReview(review) {
-    if (isElectron) return await window.api.addReview(review);
-    
-    const { data, error } = await supabase
-      .from('reviews')
-      .insert([{
-        title: review.title,
-        score: review.score,
-        notes: review.notes,
-        image_path: review.image_path,
-        category_id: review.category_id
-      }])
-      .select()
-      .single();
-    
-    if (error) throw error;
-    return { id: data.id };
+    if (isTauriApp()) return await tauriBackend.addReview(review);
+
+    const id = await db.reviews.add({
+      ...review,
+      created_at: new Date().toISOString(),
+    });
+    return { id };
   },
 
   async deleteReview(id) {
-    if (isElectron) return await window.api.deleteReview(id);
-    
-    const { error } = await supabase
-      .from('reviews')
-      .delete()
-      .eq('id', id);
-    
-    if (error) throw error;
+    if (isTauriApp()) return await tauriBackend.deleteReview(id);
+
+    await db.reviews.delete(Number(id));
+    return { success: true };
+  },
+
+  async updateReview(id, data) {
+    if (isTauriApp()) return await tauriBackend.updateReview(id, data);
+
+    await db.reviews.update(Number(id), data);
     return { success: true };
   },
 
   async findReviewByTitle(title) {
-    if (isElectron) return await window.api.findReviewByTitle(title);
-    
-    const { data, error } = await supabase
-      .from('reviews')
-      .select('*')
-      .ilike('title', title)
-      .maybeSingle();
-    
-    if (error) throw error;
-    return data;
+    if (isTauriApp()) return await tauriBackend.findReviewByTitle(title);
+
+    return await db.reviews.where('title').equalsIgnoreCase(title).first();
   },
 
   // --- IMAGES ---
   async getImagePath(filename) {
-    if (isElectron) return await window.api.getImagePath(filename);
-    
-    // In cloud version, we usually use the URL directly from Supabase Storage or TMDB
+    if (isTauriApp()) return await tauriBackend.getImagePath(filename);
+
     if (filename && (filename.startsWith('http') || filename.startsWith('data:'))) {
       return { path: filename, base64: null, mimeType: null };
     }
-    return { path: filename };
+    return { path: filename, base64: null, mimeType: null };
+  },
+
+  async resolveImageUrl(imagePath) {
+    if (!imagePath) return null;
+    if (imagePath.startsWith('http') || imagePath.startsWith('data:')) {
+      return imagePath;
+    }
+    try {
+      const res = await this.getImagePath(imagePath);
+      if (res?.base64 && res?.mimeType) {
+        return `data:${res.mimeType};base64,${res.base64}`;
+      }
+      return res?.path || null;
+    } catch {
+      return null;
+    }
+  },
+
+  async readImageBase64(filename) {
+    if (isTauriApp()) return await tauriBackend.readImageBase64(filename);
+    return null;
   },
 
   async saveImage(filename, base64) {
-    if (isElectron) return await window.api.saveImage({ filename, base64 });
-    
-    // For now, in web without storage setup, we could return base64
-    // or eventually use Supabase Storage. Let's stick to returning the data URL for now
-    // or just the base64 if it's what the app expects.
+    if (isTauriApp()) return await tauriBackend.saveImage(filename, base64);
+
+    // En IndexedDB guardamos el Data URL directamente
     return { filename: `data:image/jpeg;base64,${base64}` };
   },
 
   async downloadImageFromUrl(url) {
-    if (isElectron) return await window.api.downloadImageFromUrl(url);
-    
-    // Web fallback: return the URL itself
+    if (isTauriApp()) return await tauriBackend.downloadImageFromUrl(url);
+
     return { base64: null, success: true, url };
-  }
+  },
+
+  // --- TMDB ---
+  async searchTmdb(query) {
+    if (isTauriApp()) return await tauriBackend.searchTmdb(query);
+    return null;
+  },
+
+  // --- EXPORT / IMPORT / SOCIAL CARD ---
+  async exportData() {
+    if (isTauriApp()) return await tauriBackend.exportData();
+
+    // Fallback JSON para web/móvil (formato v1.0 compatible con el importador de Rust)
+    const categories = await db.categories.toArray();
+    const reviews = await db.reviews.toArray();
+    const payload = {
+      version: '1.0',
+      exportDate: new Date().toISOString(),
+      categories,
+      reviews,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'valoraciones-backup.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return { success: true };
+  },
+
+  async importData() {
+    if (isTauriApp()) return await tauriBackend.importData();
+    return { success: false, error: 'Importar backup solo está disponible en escritorio.' };
+  },
+
+  async saveSocialCard(filename, dataUrl) {
+    if (isTauriApp()) return await tauriBackend.saveSocialCard(filename, dataUrl);
+    return null;
+  },
+
+  // --- SEEDING ---
+  async seedCategories() {
+    // En Tauri, Rust siembra las categorías por defecto al crear la BD.
+    if (isTauriApp()) return false;
+
+    const count = await db.categories.count();
+    if (count === 0) {
+      const defaults = ['K-Drama', 'J-Drama', 'C-Drama', 'Anime', 'Película'];
+      for (const name of defaults) {
+        await this.addCategory(name);
+      }
+      return true;
+    }
+    return false;
+  },
 };
 
 export default dataService;

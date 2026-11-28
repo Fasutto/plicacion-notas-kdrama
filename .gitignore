@@ -24,3 +24,9 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Rust / Tauri
+/target/
+src-tauri/target/
+src-tauri/gen/schemas/
+

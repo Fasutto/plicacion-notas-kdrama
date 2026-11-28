@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
+import dataService from '../services/dataService'
 
-// TMDb API Key - Puedes obtener una gratis en https://www.themoviedb.org/settings/api
-// Esta es una key de ejemplo, reemplázala con tu propia key
-const TMDB_API_KEY = 'cd4eb44288b8f49d3de20f503cfab649'
+// En escritorio (Tauri) la búsqueda se hace en Rust usando TMDB_API_KEY.
+// En web/móvil se lee VITE_TMDB_API_KEY desde .env.
+const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || ''
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3'
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500'
 
@@ -12,6 +13,7 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   const [loading, setLoading] = useState(false)
   const timeoutRef = useRef(null)
   const wrapperRef = useRef(null)
+  const justSelected = useRef(false)
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -24,6 +26,12 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   }, [])
 
   useEffect(() => {
+    // Si acabamos de seleccionar un ítem, no buscamos de nuevo
+    if (justSelected.current) {
+      justSelected.current = false
+      return
+    }
+
     if (value && value.length >= 2) {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       
@@ -41,10 +49,18 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   }, [value])
 
   async function searchTitles(query) {
-    if (TMDB_API_KEY === 'tu_api_key_aqui') return
-
     setLoading(true)
     try {
+      if (dataService.isTauri()) {
+        const results = await dataService.searchTmdb(query)
+        const list = results || []
+        setSuggestions(list.slice(0, 6))
+        setShowSuggestions(list.length > 0)
+        return
+      }
+
+      if (!TMDB_API_KEY || TMDB_API_KEY === 'tu_api_key_aqui') return
+
       const [moviesRes, tvRes] = await Promise.all([
         fetch(`${TMDB_BASE_URL}/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&language=es`),
         fetch(`${TMDB_BASE_URL}/search/tv?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&language=es`)
@@ -84,12 +100,21 @@ export default function TitleAutocomplete({ value, onChange, onSelectItem, class
   }
 
   function handleSelect(item) {
+    justSelected.current = true // Bloqueamos la siguiente búsqueda
     onChange(item.title)
-    setShowSuggestions(false)
+    setSuggestions([]) // Limpiamos las sugerencias
+    setShowSuggestions(false) // Cerramos la lista
+    
+    // Quitar el foco del input para cerrar el teclado en móvil
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
     if (onSelectItem) {
       onSelectItem(item)
     }
   }
+
 
   return (
     <div className="autocomplete-wrapper" ref={wrapperRef} style={{ width: '100%' }}>

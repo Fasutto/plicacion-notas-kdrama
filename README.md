@@ -1,115 +1,78 @@
 # 📝 Notees - Por Fasutto
 
-Aplicación de escritorio moderna (Electron + React) para gestionar valoraciones de series, películas, animes y más. Incluye sistema de categorías, puntuaciones con estrellas (incrementos de 0.5), almacenamiento de imágenes y funcionalidad de export/import.
+Aplicación de escritorio (Tauri 2 + Rust + React) y móvil (Capacitor) para gestionar valoraciones de K-Dramas, series, películas y animes. Incluye categorías, puntuaciones con medias estrellas (0–10), autocompletado con TMDB, tema adaptativo según el póster, Social Cards y respaldo completo en JSON.
 
-## 🚀 Inicio rápido
+## 🚀 Inicio rápido (Escritorio)
+
+### Requisitos previos
+- [Node.js](https://nodejs.org/) + `pnpm`
+- [Rust](https://rustup.rs/) (toolchain estable MSVC en Windows)
+- WebView2 (incluido en Windows 11)
 
 ### 1. Instalar dependencias
 
 ```powershell
-npm install
+pnpm install
 ```
 
-### 2. Modo desarrollo
+### 2. Configurar TMDB (opcional, para autocompletado)
 
-Ejecuta el siguiente comando para iniciar la aplicación en modo desarrollo (Vite + Electron):
+Copia `.env.example` como `.env` y coloca tu API key de TMDB (ver [TMDB_API_SETUP.md](./TMDB_API_SETUP.md)).
+
+### 3. Modo desarrollo
 
 ```powershell
-npm run dev
+pnpm run dev
 ```
 
-Esto abrirá automáticamente:
-- Vite dev server en `http://localhost:5173`
-- Ventana de Electron cargando el frontend
-- DevTools para depuración
+Esto inicia Vite en `http://localhost:5173` y abre la ventana nativa de Tauri con recarga en caliente.
 
-### 3. Build (empaquetado)
-
-Para compilar la aplicación:
+### 4. Compilar instalador de escritorio
 
 ```powershell
-npm run build:renderer
+pnpm run desktop:build
 ```
 
-## ✨ Características
+Genera instaladores NSIS y MSI en `target/release/bundle/`.
 
-- ✅ **Gestión de categorías**: Crea y organiza tus contenidos por tipo (Drama, Anime, Película, etc.)
-- ✅ **Reseñas completas**: Título, imagen, puntuación (0-10 con medias estrellas), categoría y notas
-- ✅ **Almacenamiento local**: Base de datos SQLite + imágenes almacenadas en userData
-- ✅ **Export/Import**: Respaldo completo de datos en formato JSON
-- ✅ **UI moderna**: Diseño limpio con animaciones y transiciones suaves
-- ✅ **Componente de estrellas**: Puntuaciones visuales con soporte para medias estrellas
+## 📱 Móvil (Android / Capacitor)
+
+```powershell
+pnpm run mobile:build
+pnpm run mobile:open
+```
 
 ## 📁 Estructura del proyecto
 
-```
-src/
-├── electron/
-│   ├── main.js         # Proceso principal de Electron
-│   └── preload.js      # Bridge seguro (IPC)
-├── main/
-│   ├── db.js           # Módulo de base de datos SQLite
-│   ├── imageHandler.js # Gestión de imágenes
-│   └── exportImport.js # Export/import de datos
-└── renderer/
-    └── src/
-        ├── components/ # Componentes React
-        ├── App.jsx     # Componente principal
-        ├── main.jsx    # Entry point
-        └── index.css   # Estilos globales
+```text
+notees/
+├─ Cargo.toml                  # Workspace Rust
+├─ crates/notees-core/         # Lógica pura en Rust (SQLite, imágenes, TMDB, backups, migración)
+├─ src-tauri/                  # Capa Tauri 2 (comandos IPC, capabilities, iconos, bundle)
+├─ src/renderer/               # Frontend React 18 + Vite
+└─ android/                    # Proyecto Android (Capacitor)
 ```
 
-## 💾 Ubicación de datos
+## 💾 Ubicación de datos (Escritorio)
 
-- **Windows**: `C:\Users\{Usuario}\AppData\Roaming\valoraciones-desktop`
-- Base de datos: `userData/data.db`
-- Imágenes: `userData/images/`
+- **Windows**: `%APPDATA%\com.notees.app\`
+  - Base de datos SQLite (modo WAL): `data.db`
+  - Pósters e imágenes: `images/`
+- **Migración automática desde Electron**: en el primer arranque, si no existe `data.db` en la ruta nueva pero sí existe en `%APPDATA%\notees\` o `%APPDATA%\valoraciones-desktop\`, se copian la base de datos y las imágenes sin modificar los archivos originales.
 
 ## 🔧 Scripts disponibles
 
-- `npm run dev` - Modo desarrollo (Vite + Electron)
-- `npm run dev:renderer` - Solo Vite dev server
-- `npm start` - Ejecutar Electron
-- `npm run build:renderer` - Compilar frontend
-
-## 📊 Esquema de base de datos
-
-**categories:**
-- `id` (INTEGER PRIMARY KEY)
-- `name` (TEXT)
-- `created_at` (TEXT)
-
-**reviews:**
-- `id` (INTEGER PRIMARY KEY)
-- `title` (TEXT)
-- `category_id` (INTEGER)
-- `score` (REAL, 0-10)
-- `image_path` (TEXT)
-- `notes` (TEXT)
-- `created_at` (TEXT)
+- `pnpm run dev` — Desarrollo escritorio (Tauri + Vite)
+- `pnpm run desktop:build` — Compilar binarios e instaladores de escritorio
+- `pnpm run dev:renderer` — Solo servidor de desarrollo Vite
+- `pnpm run build:renderer` — Compilar frontend React
+- `pnpm run mobile:build` — Compilar frontend y sincronizar con Capacitor
+- `pnpm run mobile:open` — Abrir proyecto Android en Android Studio
+- `cargo test -p notees-core` — Ejecutar pruebas unitarias del núcleo Rust
+- `cargo clippy --workspace --all-targets -- -D warnings` — Análisis estático Rust
 
 ## 🎨 Stack tecnológico
 
-- **Frontend**: React 18 + Vite
-- **Desktop**: Electron 25
-- **Base de datos**: SQLite (better-sqlite3)
-- **Estilos**: CSS moderno con variables y animaciones
-- **IPC**: Context Bridge para comunicación segura
-
-## 🚧 Próximas funcionalidades
-
-- 🔍 Búsqueda y filtros avanzados
-- 📈 Estadísticas y gráficas
-- 🌙 Modo oscuro/claro
-- 🔄 Auto-actualización
-- ☁️ Sincronización en la nube (opcional)
-
-## 📝 Notas
-
-- Esta es la versión inicial (MVP)
-- Las imágenes se almacenan localmente para funcionamiento offline
-- El formato de export incluye un archivo JSON + carpeta con las imágenes
-
----
-
-Desarrollado con ❤️ para gestionar tus valoraciones de entretenimiento
+- **Frontend**: React 18, Vite, Lucide Icons, `node-vibrant`, `html-to-image`
+- **Desktop**: Tauri 2 + Rust (`rusqlite`, `reqwest`, `serde`, `tauri-plugin-dialog`)
+- **Móvil**: Capacitor + Dexie (IndexedDB)
