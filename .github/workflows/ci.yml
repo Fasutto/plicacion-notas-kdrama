@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/tauri]
+  pull_request:
+
+jobs:
+  check-rust:
+    name: Rust tests & clippy
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run notees-core tests
+        run: cargo test -p notees-core
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  build-desktop:
+    name: Build Tauri desktop (Windows)
+    runs-on: windows-latest
+    needs: check-rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build renderer
+        run: pnpm run build:renderer
+      - name: Build Tauri bundle
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: pnpm run desktop:build

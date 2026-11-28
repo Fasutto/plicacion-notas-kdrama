@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { Film, Search, Filter, X, ChevronDown, Share2, Menu } from 'lucide-react'
 import SocialCardModal from './SocialCardModal'
+import dataService from '../services/dataService'
 
 function getScoreClass(score) {
   if (score >= 9) return 'score-high'
@@ -44,25 +45,22 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
   }, [loaderRef])
 
   useEffect(() => {
+    let cancelled = false
     async function loadImagePaths() {
+      const entries = await Promise.all(
+        reviews
+          .filter((r) => r.image_path)
+          .map(async (review) => [review.id, await dataService.resolveImageUrl(review.image_path)])
+      )
+      if (cancelled) return
       const urls = {}
-      for (const review of reviews) {
-        if (review.image_path) {
-          if (review.image_path.startsWith('http') || review.image_path.startsWith('data:')) {
-            urls[review.id] = review.image_path
-          } else {
-            if (window.api) {
-              const res = await window.api.getImagePath(review.image_path)
-              if (res.base64 && res.mimeType) {
-                urls[review.id] = `data:${res.mimeType};base64,${res.base64}`
-              }
-            }
-          }
-        }
+      for (const [id, url] of entries) {
+        if (url) urls[id] = url
       }
       setImageUrls(urls)
     }
     loadImagePaths()
+    return () => { cancelled = true }
   }, [reviews])
 
   const term = searchTerm.toLowerCase().trim()

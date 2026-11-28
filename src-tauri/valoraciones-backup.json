@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "exportDate": "2026-11-28T05:38:32.060Z",
+  "categories": [
+    {
+      "id": 1,
+      "name": "Dramas",
+      "created_at": "2026-09-01 22:28:24"
+    }
+  ],
+  "reviews": [
+    {
+      "id": 1,
+      "title": "Crash Landing on You",
+      "category_id": 1,
+      "score": 10.0,
+      "image_path": "1795844306186_9037b107189547de.jpg",
+      "notes": null,
+      "created_at": "2026-11-28 05:38:26"
+    }
+  ]
+}

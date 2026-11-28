@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Share2, Square, Smartphone, Palette, MessageCircle, Camera, ThumbsUp } from 'lucide-react';
 import * as htmlToImage from 'html-to-image';
-import dataService from '../services/dataService';
+import dataService, { isLocalFilename } from '../services/dataService';
 import { Share } from '@capacitor/share';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -27,6 +27,20 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
 
   useEffect(() => {
     async function prepareImage() {
+      // En Tauri, leer la imagen local como base64 garantiza que html-to-image
+      // nunca contamine el canvas con asset.localhost.
+      if (dataService.isTauri() && isLocalFilename(review.image_path)) {
+        try {
+          const res = await dataService.readImageBase64(review.image_path);
+          if (res?.base64 && res?.mimeType) {
+            setCardImage(`data:${res.mimeType};base64,${res.base64}`);
+            return;
+          }
+        } catch (e) {
+          console.warn("No se pudo leer imagen local en base64", e);
+        }
+      }
+
       if (!initialImagePath) return;
 
       if (initialImagePath.startsWith('data:')) {
@@ -34,11 +48,16 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
         return;
       }
 
-      if (initialImagePath.startsWith('http')) {
+      const isExternalHttp =
+        initialImagePath.startsWith('http') &&
+        !initialImagePath.startsWith('http://asset.localhost') &&
+        !initialImagePath.startsWith('https://asset.localhost');
+
+      if (isExternalHttp) {
         try {
           const res = await dataService.downloadImageFromUrl(initialImagePath);
           if (res && res.base64) {
-            setCardImage(`data:image/jpeg;base64,${res.base64}`);
+            setCardImage(`data:${res.mimeType || 'image/jpeg'};base64,${res.base64}`);
             return;
           }
         } catch (e) {
@@ -60,7 +79,7 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
       setCardImage(initialImagePath);
     }
     prepareImage();
-  }, [initialImagePath]);
+  }, [initialImagePath, review.image_path]);
 
   const updateScale = () => {
     if (!previewPaneRef.current) return;
@@ -145,7 +164,17 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
         return;
       }
       
-      // Entorno Web / Electron Fallback
+      // Entorno Escritorio (Tauri Nativo): diálogo nativo para guardar PNG
+      if (dataService.isTauri()) {
+        const res = await dataService.saveSocialCard(filename, dataUrl);
+        if (res?.success) {
+          alert('Social Card guardada correctamente');
+        }
+        setExporting(false);
+        return;
+      }
+
+      // Entorno Web Fallback
       if (navigator.share && navigator.canShare) {
         try {
           const blob = await (await fetch(dataUrl)).blob();

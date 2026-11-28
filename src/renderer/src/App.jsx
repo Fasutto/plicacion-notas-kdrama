@@ -96,6 +96,8 @@ export default function App() {
   }, [view, selectedReview, sidebarOpen])
 
   useEffect(() => {
+    if (!window.Capacitor?.isNativePlatform()) return
+
     const backListener = CapApp.addListener('backButton', () => {
       const handled = handleBack()
       if (!handled) {
@@ -155,11 +157,23 @@ export default function App() {
   async function loadRecent() {
     const r = await dataService.getRecentReviews()
     setRecent(r || [])
+    return r || []
   }
 
-  const handleDeleteReview = (reviewId) => {
+  const handleDeleteReview = () => {
     setSelectedReview(null)
     loadRecent()
+  }
+
+  const handleUpdateReview = async (reviewId) => {
+    const updatedList = await loadRecent()
+    const refreshed = updatedList.find(r => r.id === reviewId)
+    setSelectedReview(refreshed || null)
+  }
+
+  const handleDataImported = async () => {
+    await loadCategories()
+    await loadRecent()
   }
 
   const handleSelectCategory = (categoryName) => {
@@ -185,12 +199,12 @@ export default function App() {
         onToggleTheme={toggleTheme}
         isOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+        onDataImported={handleDataImported}
       />
       <div className="content">
         {!sidebarOpen && (
           <div 
             className="sidebar-edge-trigger" 
-            onMouseEnter={() => window.innerWidth > 768 && setSidebarOpen(true)}
             onClick={() => setSidebarOpen(true)}
             title="Abrir menú"
           />
@@ -201,7 +215,7 @@ export default function App() {
             reviews={recent}
             onSelectReview={setSelectedReview}
             onNavigate={handleNavigate}
-            onToggleSidebar={() => setSidebarOpen(true)}
+            onToggleSidebar={() => setSidebarOpen(prev => !prev)}
           />
         )}
         {view === 'categories' && (
@@ -209,14 +223,14 @@ export default function App() {
             categories={categories} 
             onRefresh={loadCategories}
             onSelectCategory={handleSelectCategory}
-            onToggleSidebar={() => setSidebarOpen(true)}
+            onToggleSidebar={() => setSidebarOpen(prev => !prev)}
           />
         )}
         {view === 'add' && (
           <AddReviewForm 
             categories={categories} 
             onSaved={() => { loadRecent(); handleNavigate('reviews') }} 
-            onToggleSidebar={() => setSidebarOpen(true)}
+            onToggleSidebar={() => setSidebarOpen(prev => !prev)}
           />
         )}
         {view === 'reviews' && (
@@ -227,7 +241,7 @@ export default function App() {
             initialCategoryFilter={selectedCategoryFilter}
             onCategoryChange={() => setSelectedCategoryFilter('all')}
             onNavigate={handleNavigate}
-            onToggleSidebar={() => setSidebarOpen(true)}
+            onToggleSidebar={() => setSidebarOpen(prev => !prev)}
           />
         )}
       </div>
@@ -238,6 +252,7 @@ export default function App() {
           review={selectedReview}
           onClose={() => setSelectedReview(null)}
           onDelete={handleDeleteReview}
+          onUpdate={() => handleUpdateReview(selectedReview.id)}
         />
       )}
     </div>

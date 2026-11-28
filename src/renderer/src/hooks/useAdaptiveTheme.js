@@ -18,20 +18,22 @@ export default function useAdaptiveTheme(imageUrl, isActive) {
       try {
         let processedUrl = imageUrl;
 
-        // Solo usamos el servicio de descarga para URLs externas (Bypass CORS)
-        if (imageUrl.startsWith('http')) {
-          console.log("🌐 useAdaptiveTheme: Descargando imagen externa para bypass de CORS...");
+        // Solo usamos el servicio de descarga para URLs externas (Bypass CORS),
+        // excluyendo el asset protocol local de Tauri (asset.localhost).
+        const isExternalHttp =
+          imageUrl.startsWith('http') &&
+          !imageUrl.startsWith('http://asset.localhost') &&
+          !imageUrl.startsWith('https://asset.localhost');
+
+        if (isExternalHttp) {
           try {
             const res = await dataService.downloadImageFromUrl(imageUrl);
             if (res && res.base64) {
-              processedUrl = `data:image/jpeg;base64,${res.base64}`;
-              console.log("✅ useAdaptiveTheme: Imagen externa convertida a Base64");
+              processedUrl = `data:${res.mimeType || 'image/jpeg'};base64,${res.base64}`;
             }
           } catch (e) {
-            console.warn("⚠️ useAdaptiveTheme: No se pudo descargar vía main process, usando original", e);
+            console.warn("⚠️ useAdaptiveTheme: No se pudo descargar vía backend, usando original", e);
           }
-        } else {
-          console.log("🏠 useAdaptiveTheme: Usando imagen local/base64 directamente");
         }
 
         const { Vibrant } = await import('node-vibrant/browser');

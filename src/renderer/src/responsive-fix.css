@@ -1,14 +1,121 @@
-/* Sidebar Collapsible Logic */
+/* Sidebar Collapsible & Desktop Icon-Rail Logic */
 .sidebar {
-  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1), padding 0.4s ease, opacity 0.3s ease;
+  flex-shrink: 0;
+  z-index: 200;
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s ease;
 }
 
-.sidebar.closed {
-  width: 0 !important;
-  padding: 0 !important;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
+.sidebar .theme-switch {
+  color: var(--text-primary);
+  font-family: inherit;
+}
+
+.light-theme .menu-button:hover:not(.active) {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-primary);
+}
+
+/* Escritorio: barra fija compacta de iconos con tooltip lateral y expansión opcional */
+@media (min-width: 769px) {
+  .sidebar-edge-trigger {
+    display: none;
+  }
+
+  .sidebar.closed {
+    width: 76px;
+    padding: 24px 12px;
+    opacity: 1;
+    pointer-events: auto;
+    overflow: visible;
+  }
+
+  .sidebar.closed .sidebar-header {
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+
+  .sidebar.closed .sidebar-brand-title,
+  .sidebar.closed .menu-label,
+  .sidebar.closed .theme-text {
+    display: none;
+  }
+
+  .sidebar.closed .menu-nav {
+    align-items: center;
+  }
+
+  .sidebar.closed .menu-button {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .sidebar.closed .footer-top-row {
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .sidebar.closed .theme-switch {
+    padding: 4px;
+    gap: 0;
+    border-radius: 50%;
+  }
+
+  /* Tooltip lateral al pasar el cursor sobre cada icono */
+  .sidebar.closed .sidebar-tooltip {
+    position: relative;
+  }
+
+  .sidebar.closed .sidebar-tooltip::before,
+  .sidebar.closed .sidebar-tooltip::after {
+    position: absolute;
+    top: 50%;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sidebar.closed .sidebar-tooltip::before {
+    content: '';
+    left: calc(100% + 8px);
+    transform: translateY(-50%) translateX(-6px);
+    border-width: 6px 6px 6px 0;
+    border-style: solid;
+    border-color: transparent var(--border) transparent transparent;
+  }
+
+  .sidebar.closed .sidebar-tooltip::after {
+    content: attr(data-tooltip);
+    left: calc(100% + 14px);
+    transform: translateY(-50%) translateX(-6px);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .sidebar.closed .sidebar-tooltip:hover::before,
+  .sidebar.closed .sidebar-tooltip:hover::after,
+  .sidebar.closed .sidebar-tooltip:focus-visible::before,
+  .sidebar.closed .sidebar-tooltip:focus-visible::after {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+
+  .sidebar.closed .btn-info-about:hover,
+  .sidebar.closed .sidebar-toggle:hover {
+    transform: none;
+  }
 }
 
 .sidebar-header {
@@ -27,21 +134,20 @@
   background: var(--bg-surface);
   border: 1px solid var(--edge-light);
   color: var(--text-primary);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
 }
 
 .sidebar-toggle:hover {
   background: var(--primary);
   color: var(--bg-main);
-  transform: scale(1.1);
+  transform: scale(1.06);
 }
 
 .sidebar-edge-trigger {
@@ -251,8 +357,8 @@ body {
 
 /* Media Queries for Tablet Portrait */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .sidebar {
-    width: 220px !important;
+  .sidebar.open {
+    width: 220px;
   }
   
   .recent-grid {

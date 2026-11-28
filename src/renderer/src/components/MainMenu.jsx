@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
-import { Home, List, PlusCircle, Folders, Download, Upload, Moon, Sun, Smartphone, ChevronLeft, ChevronRight, Info, Heart, Mail, User, ExternalLink, X, Notebook } from 'lucide-react'
+import { Home, List, PlusCircle, Folders, Download, Upload, Moon, Sun, Smartphone, PanelLeftOpen, PanelLeftClose, Info, Heart, Mail, User, ExternalLink, X, Notebook } from 'lucide-react'
+import dataService from '../services/dataService'
 
-export default function MainMenu({ currentView, onNavigate, theme, onToggleTheme, isOpen, onToggleSidebar }) {
+export default function MainMenu({ currentView, onNavigate, theme, onToggleTheme, isOpen, onToggleSidebar, onDataImported }) {
   const [loading, setLoading] = useState(false)
   const [isAboutOpen, setIsAboutOpen] = useState(false)
   const [devClickCount, setDevClickCount] = useState(0)
@@ -22,10 +23,10 @@ export default function MainMenu({ currentView, onNavigate, theme, onToggleTheme
   async function handleExport() {
     setLoading(true)
     try {
-      const result = await window.api.exportData()
-      if (result.success) {
+      const result = await dataService.exportData()
+      if (result?.success) {
         alert('Datos exportados correctamente')
-      } else if (!result.canceled) {
+      } else if (result && !result.canceled) {
         alert('Error al exportar: ' + (result.error || 'Desconocido'))
       }
     } catch (error) {
@@ -38,11 +39,17 @@ export default function MainMenu({ currentView, onNavigate, theme, onToggleTheme
   async function handleImport() {
     setLoading(true)
     try {
-      const result = await window.api.importData()
-      if (result.success) {
-        alert(`Importado: ${result.imported.categories} categorías, ${result.imported.reviews} reseñas`)
-        window.location.reload()
-      } else if (!result.canceled) {
+      const result = await dataService.importData()
+      if (result?.success) {
+        const { categories = 0, reviews = 0, skipped = 0 } = result.imported || {}
+        const skippedMsg = skipped > 0 ? `, ${skipped} omitidas` : ''
+        alert(`Importado: ${categories} categorías, ${reviews} reseñas${skippedMsg}`)
+        if (onDataImported) {
+          await onDataImported()
+        } else {
+          window.location.reload()
+        }
+      } else if (result && !result.canceled) {
         alert('Error al importar: ' + (result.error || 'Desconocido'))
       }
     } catch (error) {
@@ -52,67 +59,118 @@ export default function MainMenu({ currentView, onNavigate, theme, onToggleTheme
     }
   }
 
+  const themeLabel = theme === 'dark' ? 'Oscuro' : theme === 'light' ? 'Claro' : 'Sistema'
+
   return (
     <>
       <div className={`sidebar ${isOpen ? 'open' : 'closed'}`}>
         <div className="sidebar-header">
-          <h2>Notees</h2>
-          <button className="sidebar-toggle" onClick={onToggleSidebar}>
-            {isOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+          <h2 className="sidebar-brand-title">Notees</h2>
+          <button
+            type="button"
+            className="sidebar-toggle sidebar-tooltip"
+            onClick={onToggleSidebar}
+            data-tooltip={isOpen ? 'Contraer menú' : 'Expandir menú'}
+            aria-label={isOpen ? 'Contraer menú' : 'Expandir menú'}
+            aria-expanded={isOpen}
+          >
+            {isOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
           </button>
         </div>
         <nav className="menu-nav">
-          <button 
-            className={`menu-button ${currentView === 'home' ? 'active' : ''}`} 
+          <button
+            type="button"
+            className={`menu-button sidebar-tooltip ${currentView === 'home' ? 'active' : ''}`}
             onClick={() => onNavigate('home')}
+            data-tooltip="Inicio"
+            aria-label="Inicio"
           >
             <Home size={20} />
-            {isOpen && <span>Inicio</span>}
+            <span className="menu-label">Inicio</span>
           </button>
-          <button 
-            className={`menu-button ${currentView === 'reviews' ? 'active' : ''}`} 
+          <button
+            type="button"
+            className={`menu-button sidebar-tooltip ${currentView === 'reviews' ? 'active' : ''}`}
             onClick={() => onNavigate('reviews')}
+            data-tooltip="Mis Notas"
+            aria-label="Mis Notas"
           >
             <List size={20} />
-            {isOpen && <span>Mis Notas</span>}
+            <span className="menu-label">Mis Notas</span>
           </button>
 
-          <button 
-            className={`menu-button ${currentView === 'add' ? 'active' : ''}`} 
+          <button
+            type="button"
+            className={`menu-button sidebar-tooltip ${currentView === 'add' ? 'active' : ''}`}
             onClick={() => onNavigate('add')}
+            data-tooltip="Añadir Reseña"
+            aria-label="Añadir Reseña"
           >
             <PlusCircle size={20} />
-            {isOpen && <span>Añadir Reseña</span>}
+            <span className="menu-label">Añadir Reseña</span>
           </button>
-          <button 
-            className={`menu-button ${currentView === 'categories' ? 'active' : ''}`} 
+          <button
+            type="button"
+            className={`menu-button sidebar-tooltip ${currentView === 'categories' ? 'active' : ''}`}
             onClick={() => onNavigate('categories')}
+            data-tooltip="Categorías"
+            aria-label="Categorías"
           >
             <Folders size={20} />
-            {isOpen && <span>Categorías</span>}
+            <span className="menu-label">Categorías</span>
           </button>
+
+          <button
+            type="button"
+            className="menu-button sidebar-tooltip"
+            onClick={handleExport}
+            disabled={loading}
+            data-tooltip="Exportar"
+            aria-label="Exportar respaldo"
+          >
+            <Download size={20} />
+            <span className="menu-label">Exportar</span>
+          </button>
+
+          {dataService.isTauri() && (
+            <button
+              type="button"
+              className="menu-button sidebar-tooltip"
+              onClick={handleImport}
+              disabled={loading}
+              data-tooltip="Importar"
+              aria-label="Importar respaldo"
+            >
+              <Upload size={20} />
+              <span className="menu-label">Importar</span>
+            </button>
+          )}
           
         </nav>
 
         <div className="sidebar-footer">
           <div className="footer-top-row">
-            <div className={`theme-switch ${theme}`} onClick={onToggleTheme}>
+            <button
+              type="button"
+              className={`theme-switch sidebar-tooltip ${theme}`}
+              onClick={onToggleTheme}
+              data-tooltip={`Tema: ${themeLabel}`}
+              aria-label={`Cambiar tema (actual: ${themeLabel})`}
+            >
               <div className="switch-handle">
                 {theme === 'dark' && <Moon size={18} />}
                 {theme === 'light' && <Sun size={18} />}
                 {theme === 'system' && <Smartphone size={18} />}
               </div>
-              {isOpen && (
-                <span className="theme-text">
-                  {theme === 'dark' ? 'Oscuro' : theme === 'light' ? 'Claro' : 'Sistema'}
-                </span>
-              )}
-            </div>
+              <span className="theme-text">{themeLabel}</span>
+            </button>
 
-            <button 
-              className="btn-info-about" 
+            <button
+              type="button"
+              className="btn-info-about sidebar-tooltip"
               onClick={() => setIsAboutOpen(true)}
-              title="Acerca de Notees"
+              data-tooltip="Acerca de Notees"
+              aria-label="Acerca de Notees"
             >
               <Info size={20} />
             </button>

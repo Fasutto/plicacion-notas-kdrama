@@ -22,25 +22,22 @@ export default function ReviewDetail({ review, onClose, onDelete, onUpdate }) {
   const [editedCategoryId, setEditedCategoryId] = useState(review.category_id || '')
 
   useEffect(() => {
+    setEditedScore(review.score || 0)
+    setEditedNotes(review.notes || '')
+    setEditedCategoryId(review.category_id || '')
+
+    let cancelled = false
     async function init() {
-      // Load Image
-      if (review.image_path) {
-        if (review.image_path.startsWith('http') || review.image_path.startsWith('data:')) {
-          setImagePath(review.image_path)
-        } else {
-          const res = await dataService.getImagePath(review.image_path)
-          if (res.base64 && res.mimeType) {
-            setImagePath(`data:${res.mimeType};base64,${res.base64}`)
-          } else if (res.path) {
-            setImagePath(res.path)
-          }
-        }
-      }
-      // Load Categories for the edit form
-      const cats = await dataService.getCategories()
+      const [resolvedImage, cats] = await Promise.all([
+        dataService.resolveImageUrl(review.image_path),
+        dataService.getCategories(),
+      ])
+      if (cancelled) return
+      setImagePath(resolvedImage)
       setCategories(cats || [])
     }
     init()
+    return () => { cancelled = true }
   }, [review])
 
   const handleDelete = async () => {
@@ -60,17 +57,16 @@ export default function ReviewDetail({ review, onClose, onDelete, onUpdate }) {
       const updatedData = {
         score: Number(editedScore),
         notes: editedNotes,
-        category_id: editedCategoryId
+        category_id: editedCategoryId || null
       }
       await dataService.updateReview(review.id, updatedData)
-      
-      // Update local view
-      if (onUpdate) onUpdate()
       setIsEditing(false)
-      
-      // We might need to refresh the parent, but for now we close or just exit edit mode
-      // Let's reload to see changes if App.jsx handles it
-      window.location.reload() 
+
+      if (onUpdate) {
+        await onUpdate()
+      } else {
+        window.location.reload()
+      }
     } catch (error) {
       alert('❌ Error al actualizar: ' + error.message)
     }
