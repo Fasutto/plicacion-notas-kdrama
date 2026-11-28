@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Share2, Square, Smartphone, Palette, MessageCircle, Camera, ThumbsUp } from 'lucide-react';
 import * as htmlToImage from 'html-to-image';
 import dataService, { isLocalFilename } from '../services/dataService';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Share } from '@capacitor/share';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import './SocialCardModal.css';
 
 export default function SocialCardModal({ review, initialImagePath, onClose }) {
+  const { t } = useLanguage();
   const [format, setFormat] = useState('story');
   const [theme, setTheme] = useState('dark-cinema');
   
@@ -15,7 +17,7 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
     ? review.notes.length > 180
       ? review.notes.substring(0, 180) + '...'
       : review.notes
-    : '¡Una experiencia inolvidable! Super recomendado.';
+    : t('social.defaultQuote');
     
   const [quote, setQuote] = useState(defaultQuote);
   const [exporting, setExporting] = useState(false);
@@ -168,7 +170,7 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
       if (dataService.isTauri()) {
         const res = await dataService.saveSocialCard(filename, dataUrl);
         if (res?.success) {
-          alert('Social Card guardada correctamente');
+          alert(t('social.savedOk'));
         }
         setExporting(false);
         return;
@@ -202,8 +204,8 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
       
     } catch (error) {
       console.error("Error generating social card:", error);
-      const errMsg = error?.message || error?.name || (typeof error === 'string' ? error : "Error desconocido al generar la imagen.");
-      alert(`Ocurrió un error al generar la imagen: ${errMsg}`);
+      const errMsg = error?.message || error?.name || (typeof error === 'string' ? error : t('common.unknown'));
+      alert(t('social.errGenerate', { error: errMsg }));
     } finally {
       setExporting(false);
     }
@@ -226,7 +228,7 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
                 {cardImage ? (
                   <img src={cardImage} className="fullscreen-bg-img" alt={review.title} />
                 ) : (
-                  <div className="fullscreen-bg-fallback">Cargando...</div>
+                  <div className="fullscreen-bg-fallback">{t('common.loading')}</div>
                 )}
                 
                 <div className="fullscreen-overlay"></div>
@@ -262,27 +264,27 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
 
           <div className="social-options-pane">
             <div className="option-group">
-              <label>Formato</label>
+              <label>{t('social.format')}</label>
               <div className="selector-buttons">
                 <button 
                   className={`selector-btn ${format === 'story' ? 'active' : ''}`}
                   onClick={() => setFormat('story')}
                 >
                   <Smartphone size={20} />
-                  <span>Estado/Historia (9:16)</span>
+                  <span>{t('social.story')}</span>
                 </button>
                 <button 
                   className={`selector-btn ${format === 'square' ? 'active' : ''}`}
                   onClick={() => setFormat('square')}
                 >
                   <Square size={20} />
-                  <span>Publicación (1:1)</span>
+                  <span>{t('social.square')}</span>
                 </button>
               </div>
             </div>
 
             <div className="option-group">
-              <label>Diseño Oscuro</label>
+              <label>{t('social.design')}</label>
               <div className="selector-buttons">
                 <button 
                   className={`selector-btn ${theme === 'dark-minimal' ? 'active' : ''}`}
@@ -309,14 +311,14 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
             </div>
 
             <div className="option-group">
-              <label>Extracto de la Reseña</label>
+              <label>{t('social.excerpt')}</label>
               <div className="quote-textarea-wrapper">
                 <textarea 
                   className="quote-textarea"
                   value={quote}
                   maxLength={200}
                   onChange={(e) => setQuote(e.target.value)}
-                  placeholder="Escribe un resumen..."
+                  placeholder={t('social.excerptPlaceholder')}
                 />
                 <span className="char-counter">{quote.length}/200</span>
               </div>
@@ -325,15 +327,15 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
             <div className="social-share-actions">
               <button 
                 className="btn-share-primary"
-                onClick={() => handleExport('Compartir')}
+                onClick={() => handleExport('Share')}
                 disabled={exporting}
               >
                 {exporting ? (
-                  <>Generando imagen...</>
+                  <>{t('social.generating')}</>
                 ) : (
                   <>
                     <Share2 size={20} />
-                    <span>Compartir Social Card</span>
+                    <span>{t('social.shareBtn')}</span>
                   </>
                 )}
               </button>
@@ -342,7 +344,7 @@ export default function SocialCardModal({ review, initialImagePath, onClose }) {
                 onClick={onClose}
                 disabled={exporting}
               >
-                Cancelar
+                {t('common.cancel')}
               </button>
             </div>
           </div>

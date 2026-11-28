@@ -68,7 +68,23 @@ const dataService = {
   },
 
   async addReview(review) {
-    if (isTauriApp()) return await tauriBackend.addReview(review);
+    if (isTauriApp()) {
+      const res = await tauriBackend.addReview(review);
+      // En Android, guardar también una copia pública en Documentos/Notees/ que sobrevive desinstalaciones
+      if (window.NoteesAndroid?.savePublicBackup) {
+        tauriBackend
+          .exportEmbeddedBackup()
+          .then((json) => {
+            if (json) {
+              window.NoteesAndroid.savePublicBackup('notees-auto-backup.json', json);
+            }
+          })
+          .catch(() => {
+            // El respaldo automático no bloquea el guardado de la reseña
+          });
+      }
+      return res;
+    }
 
     const id = await db.reviews.add({
       ...review,
@@ -142,8 +158,8 @@ const dataService = {
   },
 
   // --- TMDB ---
-  async searchTmdb(query) {
-    if (isTauriApp()) return await tauriBackend.searchTmdb(query);
+  async searchTmdb(query, language) {
+    if (isTauriApp()) return await tauriBackend.searchTmdb(query, language);
     return null;
   },
 

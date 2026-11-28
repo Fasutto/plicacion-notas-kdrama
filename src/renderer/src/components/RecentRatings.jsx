@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { Film, Search, Filter, X, ChevronDown, Share2, Menu } from 'lucide-react'
+import { Film, Search, Filter, X, ChevronDown, Share2, PlusCircle } from 'lucide-react'
+import PageHeader from './PageHeader'
 import SocialCardModal from './SocialCardModal'
 import dataService from '../services/dataService'
+import { useLanguage } from '../i18n/LanguageContext'
 
 function getScoreClass(score) {
   if (score >= 9) return 'score-high'
@@ -10,17 +12,20 @@ function getScoreClass(score) {
 }
 
 export default function RecentRatings({ reviews, categories = [], onSelectReview, initialCategoryFilter = 'all', onNavigate, onToggleSidebar }) {
+  const { t, langInfo } = useLanguage()
   const [imageUrls, setImageUrls] = useState({})
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryFilter)
-  const [visibleCount, setVisibleCount] = useState(15)
+  const [visibleCount, setVisibleCount] = useState(18)
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
   const [shareReview, setShareReview] = useState(null)
-  
+
   const loaderRef = useRef(null)
 
+  const countTitles = (n) => t(n === 1 ? 'common.titles_one' : 'common.titles_other', { count: n })
+
   useEffect(() => {
-    setVisibleCount(15)
+    setVisibleCount(18)
   }, [searchTerm, categoryFilter])
 
   useEffect(() => {
@@ -31,16 +36,17 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
     const observer = new IntersectionObserver((entries) => {
       const first = entries[0]
       if (first.isIntersecting) {
-        setVisibleCount(prev => prev + 15)
+        setVisibleCount((prev) => prev + 18)
       }
     }, { threshold: 0.1 })
 
-    if (loaderRef.current) {
-      observer.observe(loaderRef.current)
+    const currentLoader = loaderRef.current
+    if (currentLoader) {
+      observer.observe(currentLoader)
     }
 
     return () => {
-      if (loaderRef.current) observer.unobserve(loaderRef.current)
+      if (currentLoader) observer.unobserve(currentLoader)
     }
   }, [loaderRef])
 
@@ -64,30 +70,29 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
   }, [reviews])
 
   const term = searchTerm.toLowerCase().trim()
-  
+
   const matches = (text) => {
     if (!text) return false
     const lowerText = text.toLowerCase()
-    if (lowerText.startsWith(term)) return true
+    if (lowerText.includes(term)) return true
     const words = lowerText.split(/\s+/)
-    return words.some(word => word.startsWith(term))
+    return words.some((word) => word.startsWith(term))
   }
 
-  const filteredReviews = reviews.map(rev => {
+  const filteredReviews = reviews.map((rev) => {
     if (!rev.category && rev.category_id && categories.length > 0) {
-      const cat = categories.find(c => String(c.id) === String(rev.category_id));
-      if (cat) return { ...rev, category: cat.name };
+      const cat = categories.find((c) => String(c.id) === String(rev.category_id))
+      if (cat) return { ...rev, category: cat.name }
     }
-    return rev;
-  }).filter(rev => {
-    const matchesSearch = !term || matches(rev.title) || (rev.category && matches(rev.category))
-    
-    const matchesCategory = categoryFilter === 'all' || 
-                           rev.category === categoryFilter || 
-                           rev.category_id?.toString() === categoryFilter.toString();
+    return rev
+  }).filter((rev) => {
+    const matchesSearch = !term || matches(rev.title) || matches(rev.notes) || (rev.category && matches(rev.category))
+    const matchesCategory =
+      categoryFilter === 'all' ||
+      rev.category === categoryFilter ||
+      rev.category_id?.toString() === categoryFilter.toString()
 
     return matchesSearch && matchesCategory
-
   }).sort((a, b) => {
     if (term) {
       const aStarts = a.title.toLowerCase().startsWith(term)
@@ -100,88 +105,98 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
 
   const displayedReviews = filteredReviews.slice(0, visibleCount)
 
+  const addButton = (
+    <button
+      type="button"
+      className="btn-header-cta"
+      onClick={() => onNavigate && onNavigate('add')}
+    >
+      <PlusCircle size={17} /> {t('common.add')}
+    </button>
+  )
+
   if (!reviews || reviews.length === 0) {
     return (
       <div className="reviews-list-container">
-        <div className="reviews-list-header">
-          <h2>Mis Notas</h2>
-        </div>
-        <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
-          <p className="empty-state">Aún no has calificado nada. ¡Empieza ahora!</p>
+        <PageHeader
+          title={t('reviews.title')}
+          badge={countTitles(0)}
+          actions={addButton}
+          onToggleSidebar={onToggleSidebar}
+        />
+        <div className="dashboard-empty-hero">
+          <div className="empty-state-icon-box">
+            <Film size={44} />
+          </div>
+          <h3>{t('reviews.emptyTitle')}</h3>
+          <p>{t('reviews.emptyBody')}</p>
+          <button
+            type="button"
+            className="btn-clear-filters-premium"
+            onClick={() => onNavigate && onNavigate('add')}
+          >
+            {t('reviews.emptyCta')}
+          </button>
         </div>
       </div>
     )
   }
 
-
   return (
     <div className="reviews-list-container">
-      <div className="reviews-list-header">
-        <div className="header-titles">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <button onClick={onToggleSidebar} style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}>
-                <Menu size={28} />
-              </button>
-              <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                Mis Notas
-                <span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>{filteredReviews.length} títulos</span>
-              </h2>
-            </div>
-            <button className="btn-primary" style={{ padding: '8px 16px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: '600' }} onClick={() => onNavigate && onNavigate('add')}>
-              + Añadir
+      <PageHeader
+        title={t('reviews.title')}
+        badge={countTitles(filteredReviews.length)}
+        actions={addButton}
+        onToggleSidebar={onToggleSidebar}
+      />
+
+      <div className="filters-section-modern" style={{ marginBottom: '24px' }}>
+        <div className="search-bar-modern">
+          <Search size={18} />
+          <input
+            type="text"
+            placeholder={t('reviews.searchPlaceholder')}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          {searchTerm && (
+            <button type="button" className="clear-search" onClick={() => setSearchTerm('')}>
+              <X size={14} />
             </button>
-          </div>
+          )}
         </div>
 
-        <div className="filters-section-modern">
-          <div className="search-bar-modern">
-            <Search size={18} />
-            <input 
-              type="text" 
-              placeholder="Buscar por título o notas..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            {searchTerm && (
-              <button className="clear-search" onClick={() => setSearchTerm('')}>
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          <div className="category-filter-modern" onClick={() => setIsFilterModalOpen(true)}>
-            <Filter size={18} />
-            <span className="filter-label">
-              {categoryFilter === 'all' ? 'Categorías' : categoryFilter}
-            </span>
-            <ChevronDown size={16} className="filter-chevron" />
-          </div>
+        <div className="category-filter-modern" onClick={() => setIsFilterModalOpen(true)}>
+          <Filter size={18} />
+          <span className="filter-label">
+            {categoryFilter === 'all' ? t('reviews.categoriesFilter') : categoryFilter}
+          </span>
+          <ChevronDown size={16} className="filter-chevron" />
         </div>
       </div>
 
-      {/* Premium Filter Modal */}
       {isFilterModalOpen && (
         <div className="modal-overlay-inner" onClick={() => setIsFilterModalOpen(false)}>
-          <div className="premium-select-modal" onClick={e => e.stopPropagation()}>
+          <div className="premium-select-modal" onClick={(e) => e.stopPropagation()}>
             <div className="select-modal-header">
-              <h3>Filtrar por Categoría</h3>
-              <button className="btn-close-modal" onClick={() => setIsFilterModalOpen(false)}>
+              <h3>{t('reviews.filterByCategory')}</h3>
+              <button type="button" className="btn-close-modal" onClick={() => setIsFilterModalOpen(false)}>
                 <X size={20} />
               </button>
             </div>
             <div className="select-modal-options">
-              <div 
+              <div
                 className={`select-option-item ${categoryFilter === 'all' ? 'active' : ''}`}
-                onClick={() => { setCategoryFilter('all'); setIsFilterModalOpen(false); }}
+                onClick={() => { setCategoryFilter('all'); setIsFilterModalOpen(false) }}
               >
-                Todas las categorías
+                {t('reviews.allCategories')}
               </div>
-              {categories.map(cat => (
-                <div 
-                  key={cat.id} 
+              {categories.map((cat) => (
+                <div
+                  key={cat.id}
                   className={`select-option-item ${categoryFilter === cat.name ? 'active' : ''}`}
-                  onClick={() => { setCategoryFilter(cat.name); setIsFilterModalOpen(false); }}
+                  onClick={() => { setCategoryFilter(cat.name); setIsFilterModalOpen(false) }}
                 >
                   {cat.name}
                 </div>
@@ -191,14 +206,12 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
         </div>
       )}
 
-
-      
       {displayedReviews.length > 0 ? (
         <>
           <div className="reviews-list-grid">
-            {displayedReviews.map(rev => (
-              <div 
-                key={rev.id} 
+            {displayedReviews.map((rev) => (
+              <div
+                key={rev.id}
                 className="review-list-card"
                 onClick={() => onSelectReview && onSelectReview(rev)}
               >
@@ -206,12 +219,13 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
                   {(rev.score || 0).toFixed(1)}
                 </div>
 
-                <button 
+                <button
+                  type="button"
                   className="list-card-share-floating"
-                  title="Compartir Ficha"
+                  title={t('reviews.shareCard')}
                   onClick={(e) => {
-                    e.stopPropagation();
-                    setShareReview(rev);
+                    e.stopPropagation()
+                    setShareReview(rev)
                   }}
                 >
                   <Share2 size={16} />
@@ -225,24 +239,28 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
                   )}
                 </div>
 
-
-                
                 <div className="list-card-info">
                   <div className="list-card-top">
                     <strong className="list-card-title">{rev.title}</strong>
                   </div>
-                  
+
                   <div className="list-card-overview">
                     {rev.notes ? (
                       <p>{rev.notes.length > 120 ? rev.notes.substring(0, 120) + '...' : rev.notes}</p>
                     ) : (
-                      <p className="no-notes-text">Sin notas personales aún.</p>
+                      <p className="no-notes-text">{t('reviews.noNotes')}</p>
                     )}
                   </div>
-                  
+
                   <div className="list-card-footer">
                     {rev.category && <span className="list-card-category">{rev.category}</span>}
-                    <span>Agregado el {rev.created_at ? new Date(rev.created_at).toLocaleDateString() : 'N/A'}</span>
+                    <span>
+                      {t('reviews.addedOn', {
+                        date: rev.created_at
+                          ? new Date(rev.created_at).toLocaleDateString(langInfo.locale)
+                          : 'N/A',
+                      })}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -251,7 +269,7 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
 
           {visibleCount < filteredReviews.length && (
             <div ref={loaderRef} className="infinite-scroll-loader" style={{ padding: '20px', textAlign: 'center' }}>
-              <p>Cargando más...</p>
+              <p>{t('reviews.loadingMore')}</p>
             </div>
           )}
         </>
@@ -260,16 +278,20 @@ export default function RecentRatings({ reviews, categories = [], onSelectReview
           <div className="empty-state-icon-box">
             <Search size={48} />
           </div>
-          <h3>¡Vaya! No hay coincidencias</h3>
-          <p>No encontramos nada que coincida con "<strong>{searchTerm}</strong>". Prueba con otros términos o limpia los filtros.</p>
-          <button className="btn-clear-filters-premium" onClick={() => { setSearchTerm(''); setCategoryFilter('all'); }}>
-            Limpiar todos los filtros
+          <h3>{t('reviews.noMatchTitle')}</h3>
+          <p>{t('reviews.noMatchBody', { query: searchTerm })}</p>
+          <button
+            type="button"
+            className="btn-clear-filters-premium"
+            onClick={() => { setSearchTerm(''); setCategoryFilter('all') }}
+          >
+            {t('reviews.clearFilters')}
           </button>
         </div>
       )}
 
       {shareReview && (
-        <SocialCardModal 
+        <SocialCardModal
           review={shareReview}
           initialImagePath={imageUrls[shareReview.id]}
           onClose={() => setShareReview(null)}

@@ -90,8 +90,8 @@ const tauriBackend = {
   },
 
   // --- TMDB ---
-  searchTmdb(query) {
-    return call('search_tmdb', { query });
+  searchTmdb(query, language) {
+    return call('search_tmdb', { query, language });
   },
 
   // --- BACKUP Y SOCIAL CARD ---
@@ -101,6 +101,10 @@ const tauriBackend = {
 
   importData() {
     return call('import_data');
+  },
+
+  exportEmbeddedBackup() {
+    return call('export_embedded_backup');
   },
 
   saveSocialCard(filename, dataUrl) {

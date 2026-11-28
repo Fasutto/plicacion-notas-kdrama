@@ -1,3 +1,12 @@
+/* =========================================================================
+   SAFE AREA, NAVIGATION, DESKTOP FLUID LAYOUT & MOBILE OVERRIDES
+   ========================================================================= */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Sidebar Collapsible & Desktop Icon-Rail Logic */
 .sidebar {
   flex-shrink: 0;
@@ -15,10 +24,285 @@
   color: var(--text-primary);
 }
 
-/* Escritorio: barra fija compacta de iconos con tooltip lateral y expansión opcional */
+/* --- Encabezado unificado --- */
+.page-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  min-height: 44px;
+}
+
+.page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.page-menu-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.18s ease;
+}
+
+.page-menu-btn:active {
+  background: rgba(var(--primary-rgb), 0.12);
+}
+
+.page-header-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.page-header-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-header-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 2.4vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--text-primary);
+  letter-spacing: -0.03em;
+}
+
+.page-header-title.accent {
+  color: var(--primary);
+}
+
+.page-header-badge {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.page-header-subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btn-header-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: none;
+  background: var(--primary);
+  color: var(--bg-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-header-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(var(--primary-rgb), 0.25);
+}
+
+/* --- Stats Strip & Dashboard Enrichment --- */
+.dashboard-search-bar {
+  margin-top: 4px;
+  margin-bottom: 24px;
+}
+
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.stat-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.stat-tile-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stat-tile-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stat-tile-body strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-tile-body span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.top-rated-section {
+  margin-top: 36px;
+}
+
+.dashboard-empty-hero {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 48px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dashboard-empty-hero h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--text-primary);
+}
+
+.dashboard-empty-hero p {
+  margin: 0 0 8px;
+  max-width: 460px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* --- Categorías: tarjetas limpias con conteo y botón eliminar en escritorio --- */
+.category-item-modern {
+  position: relative;
+  min-height: 112px !important;
+  padding: 20px 18px !important;
+  gap: 12px !important;
+}
+
+.cat-card-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cat-count-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.footer-icon-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cat-delete-desktop-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-main);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.category-item-modern:hover .cat-delete-desktop-btn {
+  opacity: 1;
+}
+
+.cat-delete-desktop-btn:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+/* --- Escritorio (> 768px): riel de iconos + pantalla bien aprovechada --- */
 @media (min-width: 769px) {
-  .sidebar-edge-trigger {
-    display: none;
+  .content {
+    padding: clamp(24px, 3vw, 44px) clamp(28px, 3.4vw, 52px);
+  }
+
+  .dashboard-view,
+  .reviews-list-container,
+  .categories-page {
+    max-width: min(1600px, 100%) !important;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .recent-grid {
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
+    gap: 20px;
+  }
+
+  .reviews-list-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 18px;
+  }
+
+  .categories-grid-3 {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important;
+    gap: 18px;
   }
 
   .sidebar.closed {
@@ -56,6 +340,11 @@
     flex-direction: column;
     gap: 12px;
     align-items: center;
+  }
+
+  .sidebar.closed .footer-icon-actions {
+    flex-direction: column;
+    gap: 10px;
   }
 
   .sidebar.closed .theme-switch {
@@ -122,7 +411,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 48px;
+  margin-bottom: 40px;
   width: 100%;
 }
 
@@ -150,26 +439,10 @@
   transform: scale(1.06);
 }
 
-.sidebar-edge-trigger {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 15px;
-  height: 100vh;
-  z-index: 1000;
-  cursor: pointer;
-  background: linear-gradient(to right, rgba(0,0,0,0.1), transparent);
-  transition: opacity 0.3s ease;
-}
-
-.sidebar-edge-trigger:hover {
-  background: linear-gradient(to right, rgba(255,255,255,0.1), transparent);
-}
-
 .search-results {
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 32px;
   width: 100%;
 }
 
@@ -177,21 +450,27 @@
   width: 100%;
 }
 
-/* Mobile & Tablet Overrides */
-@media (max-width: 1024px) {
-  .recent-grid, .search-results {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 12px;
+/* --- Tablet --- */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  
-  .content {
-    padding: 24px;
+
+  .sidebar.open {
+    width: 230px;
   }
 }
 
+/* --- Móvil (<= 768px) --- */
 @media (max-width: 768px) {
+  .desktop-only-action,
+  .cat-delete-desktop-btn,
+  .sidebar-toggle {
+    display: none !important;
+  }
+
   .app {
-    flex-direction: row; /* Mantener horizontal para que el sidebar esté a la izquierda */
+    flex-direction: row;
     overflow: hidden;
   }
 
@@ -203,13 +482,15 @@
     width: 280px !important;
     z-index: 2000 !important;
     transform: translateX(-100%);
-    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
     background: var(--bg-card) !important;
-    box-shadow: 20px 0 50px rgba(0,0,0,0.5);
+    box-shadow: 20px 0 50px rgba(0, 0, 0, 0.5);
     opacity: 1 !important;
     pointer-events: all !important;
     display: flex !important;
     flex-direction: column !important;
+    padding-top: calc(var(--safe-top) + 28px) !important;
+    padding-bottom: calc(var(--safe-bottom) + 24px) !important;
   }
 
   .sidebar.open {
@@ -218,37 +499,44 @@
 
   .sidebar.closed {
     transform: translateX(-100%);
-    width: 280px !important; /* Mantener el ancho para la animación */
+    width: 280px !important;
     opacity: 1 !important;
   }
 
-  .sidebar-edge-trigger {
-    width: 20px; /* Un poco más grueso en móvil para el tacto, aunque el swipe es lo principal */
-  }
-
-  /* Alineación del buscador con el botón */
-  .search-header {
-    margin-top: 0 !important;
-  }
-
-  .search-input-wrapper {
-    margin-left: 0;
-  }
-
   .content {
-    padding: 24px 16px 24px 16px !important;
+    padding: calc(var(--safe-top) + 20px) 16px calc(var(--safe-bottom) + 28px) 16px !important;
     width: 100vw;
     flex: none;
   }
 
-  /* Compact headers since button is removed */
-  .dashboard-header, .reviews-list-header, .page-header, .form-header {
-    min-height: 44px;
-    margin-bottom: 24px !important;
+  .page-header-bar {
+    margin-bottom: 20px;
   }
-  
-  .dashboard-header h1, .reviews-list-header h2, .page-header h1, .form-header h2 {
-    font-size: 1.8rem !important;
+
+  .page-header-title {
+    font-size: 1.75rem;
+  }
+
+  .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .stat-tile {
+    padding: 12px 13px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+
+  .stat-tile-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .stat-tile-body strong {
+    font-size: 1.05rem;
   }
 
   .card {
@@ -257,11 +545,60 @@
     margin-bottom: 20px !important;
   }
 
-  /* Grid de 2 columnas en móvil con más aire */
+  /* Categorías en móvil: 2 columnas compactas con icono + nombre + cantidad de títulos */
+  .categories-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-top: 16px !important;
+  }
+
+  .category-item-modern {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    min-height: 64px !important;
+    padding: 12px 13px !important;
+    gap: 11px !important;
+    border-radius: 14px !important;
+  }
+
+  .category-item-modern .cat-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(var(--primary-rgb), 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .category-item-modern .cat-card-text {
+    align-items: flex-start;
+    text-align: left;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .category-item-modern .cat-name-label {
+    font-size: 0.92rem !important;
+    line-height: 1.25;
+    text-align: left !important;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .category-item-modern .cat-count-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
   .recent-grid {
     grid-template-columns: 1fr 1fr !important;
-    gap: 20px !important;
-    padding-bottom: 40px;
+    gap: 16px !important;
+    padding-bottom: 24px;
   }
 
   .review-card {
@@ -271,12 +608,12 @@
     border: 1px solid var(--edge-light);
     display: flex;
     flex-direction: column;
-    min-height: 320px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    min-height: 300px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   }
 
   .review-image {
-    height: 220px !important;
+    height: 210px !important;
     width: 100%;
     position: relative;
   }
@@ -295,37 +632,16 @@
     color: var(--primary) !important;
   }
 
-  .review-category-badge {
-    font-size: 0.65em !important;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--text-muted) !important;
-    background: transparent !important;
-    padding: 0 !important;
-    margin-bottom: 4px;
-  }
-
-  .review-score-display {
-    font-size: 0.75em !important;
-    padding: 4px 10px !important;
-    background: rgba(0,0,0,0.6) !important;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border-radius: 4px;
-    border: 1px solid rgba(255,255,255,0.1);
-  }
-
   .detail-title {
     font-size: 1.5em !important;
   }
-}
 
-/* Overlay para cerrar el sidebar en móvil al hacer clic fuera */
-.sidebar-overlay {
-  display: none;
-}
+  .modal-close,
+  .mobile-back-btn {
+    top: calc(var(--safe-top) + 14px) !important;
+  }
 
-@media (max-width: 768px) {
+  /* Overlay para cerrar el sidebar en móvil al tocar fuera */
   .sidebar-overlay.active {
     display: block;
     position: fixed;
@@ -333,42 +649,25 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0,0,0,0.5);
+    background: rgba(0, 0, 0, 0.52);
     z-index: 1500;
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
 }
 
-/* Specific Fix for Search Input */
+.sidebar-overlay {
+  display: none;
+}
+
 .search-input-wrapper {
   max-width: 100% !important;
 }
 
-/* Fix for horizontal scrolling on mobile */
 body {
   overflow-x: hidden;
 }
 
-/* Ensure the scrollbar of the content doesn't break layout */
 .content {
   overflow-x: hidden;
-}
-
-/* Media Queries for Tablet Portrait */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .sidebar.open {
-    width: 220px;
-  }
-  
-  .recent-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-/* Large Screens */
-@media (min-width: 1600px) {
-  .recent-grid {
-    grid-template-columns: repeat(5, 1fr);
-  }
 }

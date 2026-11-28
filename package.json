@@ -8,8 +8,9 @@
     "desktop:build": "tauri build",
     "dev:renderer": "cd src/renderer && vite",
     "build:renderer": "cd src/renderer && vite build",
-    "mobile:build": "pnpm run build:renderer && npx cap sync",
-    "mobile:open": "npx cap open android"
+    "mobile:build": "powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1",
+    "mobile:install": "powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 -Install",
+    "mobile:release": "powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 -Release"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.0",

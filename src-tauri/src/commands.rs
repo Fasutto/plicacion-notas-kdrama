@@ -8,7 +8,7 @@ use notees_core::{
     TitleSuggestion, TmdbClient,
 };
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 pub struct AppState {
@@ -51,6 +51,8 @@ pub struct SuccessResponse {
 #[derive(Serialize)]
 pub struct IdResponse {
     pub id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_path: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -144,10 +146,45 @@ pub fn get_recent_reviews(state: State<'_, AppState>) -> CmdResult<Vec<Review>> 
     Ok(lock_lib(&state)?.reviews()?)
 }
 
+fn run_auto_backup(app: &AppHandle, lib: &Library) -> Option<String> {
+    let target_dir = if cfg!(target_os = "android") {
+        app.path().app_data_dir().ok().map(|d| d.join("backups"))
+    } else {
+        app.path()
+            .document_dir()
+            .ok()
+            .map(|d| d.join("Notees"))
+            .or_else(|| app.path().app_data_dir().ok().map(|d| d.join("backups")))
+    };
+
+    let dir = target_dir?;
+    match lib.write_auto_backup(&dir) {
+        Ok(path) => {
+            log::info!("Respaldo automático actualizado en {}", path.display());
+            Some(path.to_string_lossy().into_owned())
+        }
+        Err(err) => {
+            log::warn!("No se pudo actualizar el respaldo automático: {err}");
+            None
+        }
+    }
+}
+
 #[tauri::command]
-pub fn add_review(state: State<'_, AppState>, review: NewReview) -> CmdResult<IdResponse> {
-    let id = lock_lib(&state)?.add_review(review)?;
-    Ok(IdResponse { id })
+pub fn add_review(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    review: NewReview,
+) -> CmdResult<IdResponse> {
+    let lib = lock_lib(&state)?;
+    let id = lib.add_review(review)?;
+    let backup_path = run_auto_backup(&app, &lib);
+    Ok(IdResponse { id, backup_path })
+}
+
+#[tauri::command]
+pub fn export_embedded_backup(state: State<'_, AppState>) -> CmdResult<String> {
+    Ok(lock_lib(&state)?.export_embedded_json()?)
 }
 
 #[tauri::command]
@@ -225,8 +262,10 @@ pub async fn download_image_from_url(
 pub async fn search_tmdb(
     state: State<'_, AppState>,
     query: String,
+    language: Option<String>,
 ) -> CmdResult<Vec<TitleSuggestion>> {
-    Ok(state.tmdb.search(&query).await?)
+    let lang = language.as_deref().unwrap_or("es-MX");
+    Ok(state.tmdb.search_with_lang(&query, lang).await?)
 }
 
 // ---------------- Export / Import / Social Card ----------------

@@ -1,233 +1,423 @@
-import React, { useState, useRef } from 'react'
-import TitleAutocomplete from './TitleAutocomplete'
-import dataService from '../services/dataService'
-import { Film, Star, Tag, MessageSquare, Send, Loader2, Image as ImageIcon, X, ChevronDown, Menu } from 'lucide-react'
-
+import React, { useRef, useState } from 'react'
+import {
+  Search,
+  Star,
+  Tag,
+  MessageSquare,
+  Send,
+  Loader2,
+  Image as ImageIcon,
+  X,
+  Film,
+  AlertCircle,
+  Upload,
+  Minus,
+  Plus,
+  ChevronDown,
+  Check,
+} from 'lucide-react'
+import PageHeader from './PageHeader'
+import useReviewDraft from '../hooks/useReviewDraft'
+import useAdaptiveTheme from '../hooks/useAdaptiveTheme'
+import { useLanguage } from '../i18n/LanguageContext'
+import './AddReviewForm.css'
 
 export default function AddReviewForm({ categories = [], onSaved, onToggleSidebar }) {
-  const [title, setTitle] = useState('')
-  const [categoryId, setCategoryId] = useState('')
-  const [score, setScore] = useState(5.0)
-  const [notes, setNotes] = useState('')
-  const [tmdbImage, setTmdbImage] = useState(null)
-  const [localImage, setLocalImage] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
   const fileInputRef = useRef(null)
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
+  const { t } = useLanguage()
+  const draft = useReviewDraft({ categories, onSaved })
 
-  function handleTitleSelect(item) {
-    if (item.poster) {
-      setTmdbImage(item.poster)
-      setLocalImage(null) // Reset local image if TMDB is selected
-    } else {
-      setTmdbImage(null)
+  useAdaptiveTheme(draft.currentPreview, Boolean(draft.currentPreview))
+
+  const selectedCategoryName = draft.categoryId
+    ? categories.find((c) => String(c.id) === String(draft.categoryId))?.name
+    : null
+
+  const adjustScore = (delta) => {
+    const next = Math.max(0, Math.min(10, Math.round((draft.score + delta) * 2) / 2))
+    draft.setScore(next)
+  }
+
+  const handleKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !draft.loading) {
+      e.preventDefault()
+      draft.submit()
     }
   }
 
-  function handleFileChange(e) {
-    const file = e.target.files[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setLocalImage(reader.result)
-        setTmdbImage(null) // Reset TMDB image if local is selected
-      }
-      reader.readAsDataURL(file)
-    }
-  }
+  const formatKind = (kind) => (kind === 'Película' ? t('add.typeMovie') : t('add.typeShow'))
 
-  async function submit(e) {
-    e.preventDefault()
-    
-    if (!title.trim()) {
-      alert('Por favor ingresa el título')
-      return
-    }
-    
-    const existingReview = await dataService.findReviewByTitle(title.trim())
-    if (existingReview) {
-      alert(`Ya existe una valoración con el título "${existingReview.title}".`)
-      return
-    }
-    
-    if (!categoryId) {
-      alert('Por favor selecciona una categoría')
-      return
-    }
-    
-    setLoading(true)
-    
-    try {
-      let image_path = null
-      
-      if (localImage) {
-        image_path = localImage // Save the data URL directly
-      } else if (tmdbImage) {
-        const result = await dataService.downloadImageFromUrl(tmdbImage)
-        if (result.base64) {
-          const filename = `${Date.now()}_tmdb_image.jpg`
-          const res = await dataService.saveImage(filename, result.base64)
-          image_path = res.filename
-        } else if (result.url) {
-          image_path = result.url
-        }
-      }
-      
-      await dataService.addReview({ title, category_id: categoryId || null, score, image_path, notes })
-      
-      onSaved && onSaved()
-    } catch (error) {
-      alert('Error al guardar: ' + error.message)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const renderSearchBox = (inputId) => (
+    <div className="tmdb-search-box">
+      {draft.searching ? (
+        <Loader2 size={17} className="tmdb-search-icon animate-spin" />
+      ) : (
+        <Search size={17} className="tmdb-search-icon" />
+      )}
+      <input
+        id={inputId}
+        type="text"
+        value={draft.title}
+        onChange={(e) => draft.setTitle(e.target.value)}
+        onFocus={() => draft.suggestions.length > 0 && draft.setShowSuggestions(true)}
+        placeholder={t('add.titlePlaceholder')}
+        autoComplete="off"
+      />
+      {draft.title && (
+        <button
+          type="button"
+          className="tmdb-clear-btn"
+          onClick={() => draft.setTitle('')}
+          aria-label={t('common.clear')}
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  )
 
-  const currentPreview = localImage || tmdbImage
+  const renderCategoryTrigger = () => (
+    <button
+      type="button"
+      className={`category-picker-trigger ${!selectedCategoryName ? 'placeholder' : ''}`}
+      onClick={() => setIsCategoryModalOpen(true)}
+    >
+      <span>{selectedCategoryName || t('add.selectCategory')}</span>
+      <ChevronDown size={18} />
+    </button>
+  )
 
   return (
-    <div className="add-review-page">
-      <div className="page-header" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-        <button type="button" onClick={onToggleSidebar} style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}>
-          <Menu size={28} />
-        </button>
-        <h1 style={{ margin: 0 }}>Nueva Reseña</h1>
-      </div>
-
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        style={{ display: 'none' }} 
-        accept="image/*" 
-        onChange={handleFileChange} 
+    <div className="add-review-shell" onKeyDown={handleKeyDown}>
+      <PageHeader
+        title={t('add.title')}
+        subtitle={t('add.subtitle')}
+        onToggleSidebar={onToggleSidebar}
       />
 
-      <div className="form-body-integrated">
-        <form onSubmit={submit} className="modern-form-vertical">
-          <div className="form-top-row" style={{ display: 'flex', gap: '24px', marginBottom: '32px' }}>
-            <div 
-              className="poster-uploader-square" 
-              onClick={() => fileInputRef.current.click()} 
-              style={{ 
-                width: '120px', 
-                height: '180px', 
-                background: 'rgba(255,255,255,0.03)', 
-                border: '1px dashed rgba(255,255,255,0.2)', 
-                borderRadius: '16px', 
-                display: 'flex', 
-                flexDirection: 'column',
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                cursor: 'pointer',
-                overflow: 'hidden',
-                position: 'relative',
-                flexShrink: 0
-              }}
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        accept="image/*"
+        onChange={draft.handleFileChange}
+      />
+
+      <div className="add-review-layout">
+        {/* Escritorio: Columna izquierda con póster grande y metadatos TMDB */}
+        <aside className="poster-studio-column">
+          <div
+            className="poster-stage"
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && fileInputRef.current?.click()}
+            aria-label={t('add.changePoster')}
+          >
+            {draft.currentPreview ? (
+              <>
+                <img src={draft.currentPreview} alt={draft.title || t('add.posterLabel')} />
+                <button
+                  type="button"
+                  className="poster-clear-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    draft.clearPoster()
+                  }}
+                  aria-label={t('add.removePoster')}
+                >
+                  <X size={16} />
+                </button>
+                <div className="poster-stage-overlay">
+                  <span className="poster-change-hint">
+                    <Upload size={15} /> {t('add.changePoster')}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="poster-empty-state">
+                <div className="poster-empty-icon">
+                  <ImageIcon size={28} />
+                </div>
+                <strong>{t('add.posterTitle')}</strong>
+                <span>{t('add.posterDesc')}</span>
+              </div>
+            )}
+          </div>
+
+          {(draft.tmdbItem || draft.title.trim()) && (
+            <div className="poster-meta-card">
+              <h3 className="poster-meta-title">{draft.title.trim() || t('add.untitled')}</h3>
+              {draft.tmdbItem?.original_title && (
+                <div className="poster-meta-original">{draft.tmdbItem.original_title}</div>
+              )}
+              {draft.tmdbItem && (
+                <div className="poster-meta-pills">
+                  {draft.tmdbItem.type && <span className="meta-pill">{formatKind(draft.tmdbItem.type)}</span>}
+                  {draft.tmdbItem.year && <span className="meta-pill">{draft.tmdbItem.year}</span>}
+                  {draft.tmdbItem.country && <span className="meta-pill">{draft.tmdbItem.country}</span>}
+                </div>
+              )}
+              {draft.tmdbItem?.overview && (
+                <p className="poster-meta-overview">{draft.tmdbItem.overview}</p>
+              )}
+            </div>
+          )}
+        </aside>
+
+        {/* Formulario principal */}
+        <form onSubmit={draft.submit} className="review-form-panel">
+          {/* Móvil: fila compacta Póster + Título y Categoría al lado */}
+          <div className="mobile-top-compose">
+            <div
+              className={`mobile-poster-slot ${draft.currentPreview ? 'has-image' : ''}`}
+              onClick={() => fileInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
             >
-              {currentPreview ? (
+              {draft.currentPreview ? (
                 <>
-                  <img src={currentPreview} alt="Poster" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <button 
-                    type="button" 
-                    onClick={(e) => { e.stopPropagation(); setTmdbImage(null); setLocalImage(null); }}
-                    style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(0,0,0,0.6)', border: 'none', color: 'white', borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 10 }}
+                  <img src={draft.currentPreview} alt={draft.title || t('add.posterLabel')} />
+                  <button
+                    type="button"
+                    className="mobile-poster-remove"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      draft.clearPoster()
+                    }}
+                    aria-label={t('add.removePoster')}
                   >
-                    <X size={14} />
+                    <X size={12} />
                   </button>
                 </>
               ) : (
                 <>
-                  <ImageIcon size={32} color="var(--text-muted)" style={{ marginBottom: '8px' }} />
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '0 8px' }}>Subir<br/>Imagen</span>
+                  <ImageIcon size={22} />
+                  <span>{t('add.posterLabel')}</span>
                 </>
               )}
             </div>
 
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <div className="form-group-modern" style={{ marginBottom: 0 }}>
-                <label><Film size={16} /> Título</label>
-                <TitleAutocomplete 
-                  value={title}
-                  onChange={setTitle}
-                  onSelectItem={handleTitleSelect}
-                  className="input-modern"
-                />
+            <div className="mobile-top-fields">
+              <div className="form-block">
+                <label className="form-block-label" htmlFor="review-title-mobile">
+                  <span className="form-block-label-left">
+                    <Film size={14} /> {t('add.fieldTitle')}
+                  </span>
+                </label>
+                {renderSearchBox('review-title-mobile')}
               </div>
 
-              <div className="form-group-modern" style={{ marginBottom: 0 }}>
-                <label><Tag size={16} /> Categoría</label>
-                <div 
-                  className="premium-select-trigger" 
-                  onClick={() => setIsCategoryModalOpen(true)}
+              <div className="form-block">
+                <span className="form-block-label">
+                  <span className="form-block-label-left">
+                    <Tag size={14} /> {t('add.fieldCategory')}
+                  </span>
+                </span>
+                {renderCategoryTrigger()}
+              </div>
+            </div>
+          </div>
+
+          {/* Escritorio: bloque Título */}
+          <div className="form-block desktop-title-block">
+            <label className="form-block-label" htmlFor="review-title-desktop">
+              <span className="form-block-label-left">
+                <Search size={15} /> {t('add.fieldTitle')}
+              </span>
+              <span className="form-block-hint">{t('add.tmdbHint')}</span>
+            </label>
+            {renderSearchBox('review-title-desktop')}
+          </div>
+
+          {/* Resultados / estado TMDB (compartido móvil y escritorio) */}
+          {draft.searchError && (
+            <div className="tmdb-status-banner error">
+              <span>{draft.searchError}</span>
+              <button type="button" className="tmdb-retry-btn" onClick={draft.retrySearch}>
+                {t('common.retry')}
+              </button>
+            </div>
+          )}
+
+          {draft.showSuggestions && !draft.searching && !draft.searchError && draft.hasSearched && draft.suggestions.length === 0 && (
+            <div className="tmdb-status-banner">
+              <span>{t('add.tmdbEmpty', { query: draft.title.trim() })}</span>
+            </div>
+          )}
+
+          {draft.showSuggestions && draft.suggestions.length > 0 && (
+            <div className="tmdb-results-grid">
+              {draft.suggestions.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className="tmdb-result-card"
+                  onClick={() => draft.handleSelectSuggestion(item)}
                 >
-                  <span>{categoryId ? categories.find(c => String(c.id) === String(categoryId))?.name : 'Seleccionar categoría...'}</span>
-                  <ChevronDown size={18} />
-                </div>
-
-                {isCategoryModalOpen && (
-                  <div className="modal-overlay-inner" onClick={() => setIsCategoryModalOpen(false)}>
-                    <div className="premium-select-modal" onClick={e => e.stopPropagation()}>
-                      <div className="select-modal-header">
-                        <h3>Elegir Categoría</h3>
-                        <button type="button" onClick={() => setIsCategoryModalOpen(false)}><X size={20} /></button>
-                      </div>
-                      <div className="select-modal-options">
-                        {categories.map(cat => (
-                          <div 
-                            key={cat.id} 
-                            className={`select-option-item ${categoryId === String(cat.id) ? 'active' : ''}`}
-                            onClick={() => { setCategoryId(String(cat.id)); setIsCategoryModalOpen(false); }}
-                          >
-                            {cat.name}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                  <div className="tmdb-result-thumb">
+                    {item.poster ? (
+                      <img src={item.poster} alt={item.title} loading="lazy" />
+                    ) : (
+                      <Film size={18} />
+                    )}
                   </div>
-                )}
-              </div>
+                  <div className="tmdb-result-info">
+                    <span className="tmdb-result-title">{item.title}</span>
+                    {item.original_title && (
+                      <span className="tmdb-result-original">{item.original_title}</span>
+                    )}
+                    <span className="tmdb-result-meta">
+                      <span className="tmdb-kind-badge">{formatKind(item.type)}</span>
+                      {item.year && <span>{item.year}</span>}
+                      {item.country && <span>· {item.country}</span>}
+                    </span>
+                  </div>
+                </button>
+              ))}
             </div>
+          )}
+
+          {/* Escritorio: bloque Categoría */}
+          <div className="form-block desktop-category-block">
+            <span className="form-block-label">
+              <span className="form-block-label-left">
+                <Tag size={15} /> {t('add.fieldCategory')}
+              </span>
+              {draft.tmdbItem && draft.categoryId && (
+                <span className="form-block-hint">{t('add.autoSuggested')}</span>
+              )}
+            </span>
+            {renderCategoryTrigger()}
           </div>
 
-          <div className="form-group-modern">
-            <label><Star size={16} /> Puntuación</label>
-            <div className="score-slider-container">
-              <input 
-                type="range" 
-                min="0" 
-                max="10" 
+          {/* Puntuación: barra única, limpia y con la misma paleta */}
+          <div className="form-block">
+            <span className="form-block-label">
+              <span className="form-block-label-left">
+                <Star size={15} /> {t('add.fieldScore')}
+              </span>
+            </span>
+
+            <div className="rating-clean-bar">
+              <button
+                type="button"
+                className="rating-step-btn"
+                onClick={() => adjustScore(-0.5)}
+                aria-label="-0.5"
+              >
+                <Minus size={15} />
+              </button>
+
+              <input
+                type="range"
+                min="0"
+                max="10"
                 step="0.5"
-                value={score}
-                onChange={e => setScore(parseFloat(e.target.value))}
-                className="score-slider"
+                value={draft.score}
+                onChange={(e) => draft.setScore(parseFloat(e.target.value))}
+                className="rating-slider-native"
+                aria-label={t('add.fieldScore')}
               />
-              <div className="score-display-big">
-                {score.toFixed(1)}
+
+              <button
+                type="button"
+                className="rating-step-btn"
+                onClick={() => adjustScore(0.5)}
+                aria-label="+0.5"
+              >
+                <Plus size={15} />
+              </button>
+
+              <div className="rating-value-readout">
+                <span className="rating-value-num">{draft.score.toFixed(1)}</span>
+                <span className="rating-value-max">/ 10</span>
               </div>
             </div>
           </div>
 
-          <div className="form-group-modern">
-            <label><MessageSquare size={16} /> Notas y Comentarios (Opcional)</label>
-            <textarea 
-              className="textarea-modern"
-              value={notes} 
-              onChange={e => setNotes(e.target.value)} 
-              placeholder="¿Qué te pareció?"
-              rows={4}
+          {/* Notas */}
+          <div className="form-block">
+            <label className="form-block-label" htmlFor="review-notes-input">
+              <span className="form-block-label-left">
+                <MessageSquare size={15} /> {t('add.fieldNotes')}
+              </span>
+              <span className="form-block-hint desktop-only-hint">{t('add.notesHint')}</span>
+            </label>
+            <textarea
+              id="review-notes-input"
+              className="notes-studio-textarea"
+              value={draft.notes}
+              onChange={(e) => draft.setNotes(e.target.value)}
+              placeholder={t('add.notesPlaceholder')}
+              rows={3}
             />
           </div>
 
-          <button type="submit" className="btn-publish-modern" disabled={loading}>
-            {loading ? (
-              <><Loader2 className="animate-spin" size={20} /> Guardando...</>
-            ) : (
-              <><Send size={20} /> Guardar Valoración</>
-            )}
-          </button>
+          {draft.formError && (
+            <div className="form-inline-error" role="alert">
+              <AlertCircle size={17} style={{ flexShrink: 0 }} />
+              <span>{draft.formError}</span>
+            </div>
+          )}
+
+          {/* Acciones */}
+          <div className="form-actions-bar">
+            <button
+              type="button"
+              className="btn-secondary-ghost desktop-only-clear"
+              onClick={draft.resetDraft}
+              disabled={draft.loading}
+            >
+              {t('common.clear')}
+            </button>
+            <button type="submit" className="btn-save-review" disabled={draft.loading}>
+              {draft.loading ? (
+                <>
+                  <Loader2 className="animate-spin" size={18} /> {t('add.saving')}
+                </>
+              ) : (
+                <>
+                  <Send size={17} /> {t('add.saveBtn')}
+                </>
+              )}
+            </button>
+          </div>
         </form>
       </div>
+
+      {/* Modal selector de categoría (igual que antes, escalable para muchas categorías) */}
+      {isCategoryModalOpen && (
+        <div className="modal-overlay-inner" onClick={() => setIsCategoryModalOpen(false)}>
+          <div className="premium-select-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="select-modal-header">
+              <h3>{t('add.chooseCategory')}</h3>
+              <button type="button" className="btn-close-modal" onClick={() => setIsCategoryModalOpen(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="select-modal-options">
+              {categories.map((cat) => {
+                const active = String(draft.categoryId) === String(cat.id)
+                return (
+                  <div
+                    key={cat.id}
+                    className={`select-option-item lang-option-row ${active ? 'active' : ''}`}
+                    onClick={() => {
+                      draft.setCategoryId(String(cat.id))
+                      setIsCategoryModalOpen(false)
+                    }}
+                  >
+                    <span>{cat.name}</span>
+                    {active && <Check size={17} />}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
-

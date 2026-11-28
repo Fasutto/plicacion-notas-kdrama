@@ -1,17 +1,17 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
+import { onBackButtonPress, exit as exitApp } from '@tauri-apps/api/app'
 import MainMenu from './components/MainMenu'
 import CategoriesView from './components/CategoriesView'
 import RecentRatings from './components/RecentRatings'
 import AddReviewForm from './components/AddReviewForm'
 import SearchView from './components/SearchView'
 import ReviewDetail from './components/ReviewDetail'
+import useIsMobile from './hooks/useIsMobile'
 import './responsive-fix.css'
 import dataService from './services/dataService'
-import { App as CapApp } from '@capacitor/app'
-
-import { Menu } from 'lucide-react'
 
 export default function App() {
+  const isMobile = useIsMobile()
   const [view, setView] = useState('home')
   const [categories, setCategories] = useState([])
   const [recent, setRecent] = useState([])
@@ -21,12 +21,29 @@ export default function App() {
     return localStorage.getItem('theme') || 'system'
   })
 
-  // Calculamos el tema real que se debe aplicar
   const [resolvedTheme, setResolvedTheme] = useState('dark')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  // Sincronizar zona segura (barra de notificaciones y navegación) desde el puente Android
+  useEffect(() => {
+    const applyAndroidInsets = () => {
+      const bridge = window.NoteesAndroid
+      if (!bridge) return
+      const top = Number(bridge.getSafeTopDp?.() ?? 0)
+      const bottom = Number(bridge.getSafeBottomDp?.() ?? 0)
+      const root = document.documentElement
+      if (top > 0) root.style.setProperty('--safe-top', `${top}px`)
+      if (bottom >= 0) root.style.setProperty('--safe-bottom', `${bottom}px`)
+    }
+
+    applyAndroidInsets()
+    window.addEventListener('notees-insets', applyAndroidInsets)
+    return () => window.removeEventListener('notees-insets', applyAndroidInsets)
+  }, [])
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    
+
     const updateTheme = () => {
       if (theme === 'system') {
         setResolvedTheme(mediaQuery.matches ? 'dark' : 'light')
@@ -36,7 +53,7 @@ export default function App() {
     }
 
     updateTheme()
-    
+
     const handleChange = () => {
       if (theme === 'system') updateTheme()
     }
@@ -47,11 +64,16 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('theme', theme)
-    // Aplicamos la clase al body
-    if (resolvedTheme === 'light') {
+    const isLight = resolvedTheme === 'light'
+    if (isLight) {
       document.body.classList.add('light-theme')
     } else {
       document.body.classList.remove('light-theme')
+    }
+    try {
+      window.NoteesAndroid?.setLightStatusBar?.(isLight)
+    } catch {
+      // Ignorar fuera de Android
     }
   }, [theme, resolvedTheme])
 
@@ -62,82 +84,77 @@ export default function App() {
     setTheme(modes[nextIndex])
   }
 
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-
   const handleNavigate = useCallback((newView) => {
-    if (newView === view) return
+    if (newView === view) {
+      if (isMobile) setSidebarOpen(false)
+      return
+    }
     setView(newView)
-    if (window.innerWidth <= 768) setSidebarOpen(false)
+    if (isMobile) setSidebarOpen(false)
     const el = document.querySelector('.content')
     if (el) el.scrollTop = 0
-  }, [view])
+  }, [view, isMobile])
 
   const handleBack = useCallback(() => {
-    // 1. Si hay una reseña abierta, cerrarla (esto nos mantiene en la vista actual)
+    // 1. Si hay una reseña abierta, cerrarla
     if (selectedReview) {
       setSelectedReview(null)
       return true
     }
-    
+
     // 2. Si el menú lateral está abierto, cerrarlo
     if (sidebarOpen) {
       setSidebarOpen(false)
       return true
     }
 
-    // 3. Lógica de Nodo: Si NO estamos en Inicio, ir a Inicio
+    // 3. Si no estamos en Inicio, regresar a Inicio
     if (view !== 'home') {
       setView('home')
-      return true // Indica que manejamos el evento y no debe salir de la app
+      const el = document.querySelector('.content')
+      if (el) el.scrollTop = 0
+      return true
     }
 
-    // 4. Si ya estamos en el Inicio, retornar false para salir de la app
+    // 4. En Inicio, permitir salir de la app
     return false
   }, [view, selectedReview, sidebarOpen])
 
+  const handleBackRef = useRef(handleBack)
   useEffect(() => {
-    if (!window.Capacitor?.isNativePlatform()) return
-
-    const backListener = CapApp.addListener('backButton', () => {
-      const handled = handleBack()
-      if (!handled) {
-        CapApp.exitApp()
-      }
-    })
-
-    return () => {
-      backListener.then(l => l.remove())
-    }
+    handleBackRef.current = handleBack
   }, [handleBack])
 
+  // Botón Atrás nativo en Android (Tauri 2)
+  useEffect(() => {
+    if (!dataService.isTauri()) return
+    let disposed = false
+    let listener = null
 
-  // Swipe gesture for mobile
-  const [touchStart, setTouchStart] = useState(null)
-  const [touchEnd, setTouchEnd] = useState(null)
-  const minSwipeDistance = 50
+    onBackButtonPress(() => {
+      const handled = handleBackRef.current()
+      if (!handled) {
+        void exitApp(0)
+      }
+    })
+      .then((l) => {
+        if (disposed) {
+          void l.unregister()
+        } else {
+          listener = l
+        }
+      })
+      .catch(() => {
+        // En escritorio onBackButtonPress no aplica
+      })
 
-  const onTouchStart = (e) => {
-    setTouchEnd(null)
-    setTouchStart(e.targetTouches[0].clientX)
-  }
-
-  const onTouchMove = (e) => {
-    setTouchEnd(e.targetTouches[0].clientX)
-  }
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return
-    const distance = touchStart - touchEnd
-    const isLeftSwipe = distance > minSwipeDistance
-    const isRightSwipe = distance < -minSwipeDistance
-    
-    if (isRightSwipe && touchStart < 60) {
-      setSidebarOpen(true)
+    return () => {
+      disposed = true
+      if (listener) {
+        void listener.unregister()
+      }
     }
-    if (isLeftSwipe && sidebarOpen) {
-      setSidebarOpen(false)
-    }
-  }
+  }, [])
 
   useEffect(() => {
     async function init() {
@@ -147,7 +164,6 @@ export default function App() {
     }
     init()
   }, [])
-
 
   async function loadCategories() {
     const cats = await dataService.getCategories()
@@ -182,36 +198,24 @@ export default function App() {
   }
 
   return (
-    <div 
-      className={`app ${theme}-theme ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-    >
-      <div 
-        className={`sidebar-overlay ${sidebarOpen ? 'active' : ''}`} 
+    <div className={`app ${theme}-theme ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+      <div
+        className={`sidebar-overlay ${sidebarOpen ? 'active' : ''}`}
         onClick={() => setSidebarOpen(false)}
-      ></div>
-      <MainMenu 
-        currentView={view} 
-        onNavigate={handleNavigate} 
+      />
+      <MainMenu
+        currentView={view}
+        onNavigate={handleNavigate}
         theme={theme}
         onToggleTheme={toggleTheme}
         isOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+        onToggleSidebar={() => setSidebarOpen(prev => !prev)}
         onDataImported={handleDataImported}
       />
       <div className="content">
-        {!sidebarOpen && (
-          <div 
-            className="sidebar-edge-trigger" 
-            onClick={() => setSidebarOpen(true)}
-            title="Abrir menú"
-          />
-        )}
         {view === 'home' && (
-          <SearchView 
-            categories={categories} 
+          <SearchView
+            categories={categories}
             reviews={recent}
             onSelectReview={setSelectedReview}
             onNavigate={handleNavigate}
@@ -219,22 +223,23 @@ export default function App() {
           />
         )}
         {view === 'categories' && (
-          <CategoriesView 
-            categories={categories} 
+          <CategoriesView
+            categories={categories}
+            reviews={recent}
             onRefresh={loadCategories}
             onSelectCategory={handleSelectCategory}
             onToggleSidebar={() => setSidebarOpen(prev => !prev)}
           />
         )}
         {view === 'add' && (
-          <AddReviewForm 
-            categories={categories} 
-            onSaved={() => { loadRecent(); handleNavigate('reviews') }} 
+          <AddReviewForm
+            categories={categories}
+            onSaved={() => { loadRecent(); handleNavigate('reviews') }}
             onToggleSidebar={() => setSidebarOpen(prev => !prev)}
           />
         )}
         {view === 'reviews' && (
-          <RecentRatings 
+          <RecentRatings
             reviews={recent}
             categories={categories}
             onSelectReview={setSelectedReview}
@@ -246,9 +251,8 @@ export default function App() {
         )}
       </div>
 
-      
       {selectedReview && (
-        <ReviewDetail 
+        <ReviewDetail
           review={selectedReview}
           onClose={() => setSelectedReview(null)}
           onDelete={handleDeleteReview}

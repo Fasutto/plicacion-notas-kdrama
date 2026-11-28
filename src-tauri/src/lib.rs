@@ -16,6 +16,7 @@ fn tmdb_api_key() -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::default()
@@ -78,6 +79,7 @@ pub fn run() {
             commands::search_tmdb,
             commands::export_data,
             commands::import_data,
+            commands::export_embedded_backup,
             commands::save_social_card,
         ])
         .run(tauri::generate_context!())

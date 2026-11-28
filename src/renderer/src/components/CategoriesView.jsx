@@ -1,37 +1,55 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useMemo } from 'react'
 import dataService from '../services/dataService'
-import { Plus, Trash2, Folders, Film, Tv, Monitor, PlayCircle, Library, Clapperboard, Globe, ChevronLeft, ChevronRight, AlertCircle, X, Menu } from 'lucide-react'
+import PageHeader from './PageHeader'
+import { useLanguage } from '../i18n/LanguageContext'
+import { Plus, Trash2, Folders, Film, Tv, Monitor, PlayCircle, Clapperboard, Globe, ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react'
 
 const getCategoryIcon = (categoryName) => {
   const name = (categoryName || '').toLowerCase()
-  if (name.includes('kdrama') || name.includes('serie') || name.includes('drama')) return <Tv size={40} />
-  if (name.includes('película') || name.includes('movie')) return <Film size={40} />
-  if (name.includes('anime') || name.includes('🎌')) return <Monitor size={40} />
-  if (name.includes('documental')) return <PlayCircle size={40} />
-  if (name.includes('cdrama') || name.includes('jdrama') || name.includes('china') || name.includes('japón')) return <Globe size={40} />
-  return <Clapperboard size={40} />
+  if (name.includes('kdrama') || name.includes('k-drama') || name.includes('serie') || name.includes('drama')) return <Tv size={22} />
+  if (name.includes('película') || name.includes('movie') || name.includes('film')) return <Film size={22} />
+  if (name.includes('anime') || name.includes('🎌')) return <Monitor size={22} />
+  if (name.includes('documental')) return <PlayCircle size={22} />
+  if (name.includes('cdrama') || name.includes('jdrama') || name.includes('china') || name.includes('japón')) return <Globe size={22} />
+  return <Clapperboard size={22} />
 }
 
-export default function CategoriesView({ categories = [], onRefresh, onToggleSidebar }) {
+export default function CategoriesView({ categories = [], reviews = [], onRefresh, onSelectCategory, onToggleSidebar }) {
+  const { t } = useLanguage()
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
-  const [confirmDelete, setConfirmDelete] = useState(null) // Categoría a eliminar
-  const itemsPerPage = 9
-  
+  const [confirmDelete, setConfirmDelete] = useState(null)
+  const itemsPerPage = 16
+
   const longPressTimer = useRef(null)
+  const didLongPress = useRef(false)
+
+  const countTitles = (n) => t(n === 1 ? 'common.titles_one' : 'common.titles_other', { count: n })
+  const countSections = (n) => t(n === 1 ? 'common.sections_one' : 'common.sections_other', { count: n })
+
+  const countsByCategory = useMemo(() => {
+    const map = new Map()
+    for (const r of reviews) {
+      if (r.category_id != null) {
+        const key = String(r.category_id)
+        map.set(key, (map.get(key) || 0) + 1)
+      }
+    }
+    return map
+  }, [reviews])
 
   async function add(e) {
     e.preventDefault()
     if (!name.trim()) return
-    
+
     setLoading(true)
     try {
       await dataService.addCategory(name.trim())
       setName('')
       onRefresh()
     } catch (error) {
-      alert('Error al agregar categoría: ' + error.message)
+      alert(t('categories.errAdd', { error: error.message }))
     } finally {
       setLoading(false)
     }
@@ -44,19 +62,19 @@ export default function CategoriesView({ categories = [], onRefresh, onToggleSid
       setConfirmDelete(null)
       onRefresh()
     } catch (error) {
-      alert('Error al eliminar categoría: ' + error.message)
+      alert(t('categories.errDelete', { error: error.message }))
     }
   }
 
-  // --- Lógica de Larga Presión ---
   const handleTouchStart = (category) => {
+    didLongPress.current = false
     longPressTimer.current = setTimeout(() => {
-      // Vibración opcional si está disponible (haptic feedback)
+      didLongPress.current = true
       if (window.navigator && window.navigator.vibrate) {
         window.navigator.vibrate(50)
       }
       setConfirmDelete(category)
-    }, 600) // 600ms para considerar "larga presión"
+    }, 600)
   }
 
   const handleTouchEnd = () => {
@@ -65,76 +83,99 @@ export default function CategoriesView({ categories = [], onRefresh, onToggleSid
     }
   }
 
-  // Pagination Logic
   const totalPages = Math.ceil(categories.length / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const paginatedCategories = categories.slice(startIndex, startIndex + itemsPerPage)
 
   return (
     <div className="categories-page">
-      <div className="page-header" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <button onClick={onToggleSidebar} style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}>
-          <Menu size={28} />
-        </button>
-        <h1 style={{ margin: 0 }}>Categorías</h1>
-      </div>
+      <PageHeader
+        title={t('categories.title')}
+        badge={countSections(categories.length)}
+        onToggleSidebar={onToggleSidebar}
+      />
 
-      <div className="category-input-wrapper">
-        <input 
+      <form className="category-input-wrapper" onSubmit={add}>
+        <input
           className="category-input"
-          value={name} 
-          onChange={e => setName(e.target.value)} 
-          onKeyPress={e => e.key === 'Enter' && add(e)}
-          placeholder="Crear nueva categoría..."
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t('categories.placeholder')}
           disabled={loading}
         />
-        <button 
-          type="button" 
-          className="btn-add-category" 
-          onClick={add}
+        <button
+          type="submit"
+          className="btn-add-category"
           disabled={loading || !name.trim()}
         >
-          {loading ? '...' : <><Plus size={18} /> Añadir</>}
+          {loading ? '...' : <><Plus size={18} /> {t('common.add')}</>}
         </button>
-      </div>
+      </form>
 
       {categories.length === 0 ? (
         <div className="empty-state-container">
           <Folders size={48} style={{ opacity: 0.2, marginBottom: '16px' }} />
-          <p className="empty-state">No hay categorías aún.</p>
+          <p className="empty-state">{t('categories.empty')}</p>
         </div>
       ) : (
         <>
           <div className="categories-grid-3">
-            {paginatedCategories.map(c => (
-              <div 
-                key={c.id} 
-                className="category-item-modern clean"
-                onTouchStart={() => handleTouchStart(c)}
-                onTouchEnd={handleTouchEnd}
-                onMouseDown={() => handleTouchStart(c)} // Para pruebas en PC
-                onMouseUp={handleTouchEnd}
-                onMouseLeave={handleTouchEnd}
-              >
-                <div className="cat-icon-box">{getCategoryIcon(c.name)}</div>
-                <span className="cat-name-label">{c.name}</span>
-              </div>
-            ))}
+            {paginatedCategories.map((c) => {
+              const count = countsByCategory.get(String(c.id)) || 0
+              return (
+                <div
+                  key={c.id}
+                  className="category-item-modern clean"
+                  onClick={() => {
+                    if (didLongPress.current) {
+                      didLongPress.current = false
+                      return
+                    }
+                    onSelectCategory && onSelectCategory(c.name)
+                  }}
+                  onTouchStart={() => handleTouchStart(c)}
+                  onTouchEnd={handleTouchEnd}
+                  onTouchCancel={handleTouchEnd}
+                >
+                  <button
+                    type="button"
+                    className="cat-delete-desktop-btn"
+                    title={t('common.delete')}
+                    aria-label={`${t('common.delete')} ${c.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setConfirmDelete(c)
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                  <div className="cat-icon-box">{getCategoryIcon(c.name)}</div>
+                  <div className="cat-card-text">
+                    <span className="cat-name-label">{c.name}</span>
+                    <span className="cat-count-label">{countTitles(count)}</span>
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
           {totalPages > 1 && (
             <div className="pagination-controls">
-              <button 
-                disabled={currentPage === 1} 
-                onClick={() => setCurrentPage(p => p - 1)}
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => p - 1)}
                 className="btn-page"
               >
                 <ChevronLeft size={20} />
               </button>
-              <span className="page-info">Página {currentPage} de {totalPages}</span>
-              <button 
-                disabled={currentPage === totalPages} 
-                onClick={() => setCurrentPage(p => p + 1)}
+              <span className="page-info">
+                {t('categories.pageOf', { current: currentPage, total: totalPages })}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => p + 1)}
                 className="btn-page"
               >
                 <ChevronRight size={20} />
@@ -144,24 +185,20 @@ export default function CategoriesView({ categories = [], onRefresh, onToggleSid
         </>
       )}
 
-      {/* Modal de Confirmación de Eliminación */}
       {confirmDelete && (
         <div className="modal-overlay" onClick={() => setConfirmDelete(null)}>
-          <div className="modal-confirm-delete" onClick={e => e.stopPropagation()}>
+          <div className="modal-confirm-delete" onClick={(e) => e.stopPropagation()}>
             <div className="modal-icon-header">
               <AlertCircle size={48} color="#ef4444" />
             </div>
-            <h3>¿Eliminar categoría?</h3>
-            <p>
-              Estás a punto de borrar <strong>"{confirmDelete.name}"</strong>.<br />
-              Las valoraciones asociadas no se borrarán, pero se quedarán sin categoría.
-            </p>
+            <h3>{t('categories.deleteTitle')}</h3>
+            <p>{t('categories.deleteBody', { name: confirmDelete.name })}</p>
             <div className="modal-actions-vertical">
-              <button className="btn-modal-danger" onClick={handleDelete}>
-                <Trash2 size={18} /> Eliminar Categoría
+              <button type="button" className="btn-modal-danger" onClick={handleDelete}>
+                <Trash2 size={18} /> {t('categories.deleteConfirm')}
               </button>
-              <button className="btn-modal-cancel" onClick={() => setConfirmDelete(null)}>
-                Cancelar
+              <button type="button" className="btn-modal-cancel" onClick={() => setConfirmDelete(null)}>
+                {t('common.cancel')}
               </button>
             </div>
           </div>
@@ -170,4 +207,3 @@ export default function CategoriesView({ categories = [], onRefresh, onToggleSid
     </div>
   )
 }
-

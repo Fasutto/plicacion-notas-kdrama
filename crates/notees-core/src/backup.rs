@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -80,8 +81,16 @@ fn now_iso() -> String {
         .unwrap_or_default()
 }
 
+fn today_ymd() -> String {
+    rusqlite::Connection::open_in_memory()
+        .and_then(|c| c.query_row("SELECT strftime('%Y-%m-%d','now','localtime')", [], |r| r.get(0)))
+        .unwrap_or_else(|_| "latest".to_owned())
+}
+
+const MAX_AUTO_HISTORY_FILES: usize = 7;
+
 impl Library {
-    pub fn export_to(&self, json_path: &Path) -> Result<PathBuf> {
+    fn read_backup_records(&self) -> Result<(Vec<BackupCategory>, Vec<BackupReview>)> {
         let categories = {
             let mut stmt = self.conn.prepare("SELECT id, name, created_at FROM categories ORDER BY id")?;
             let rows = stmt.query_map([], |r| {
@@ -106,13 +115,23 @@ impl Library {
             })?;
             rows.collect::<rusqlite::Result<Vec<_>>>()?
         };
+        Ok((categories, reviews))
+    }
+
+    pub fn export_to(&self, json_path: &Path) -> Result<PathBuf> {
+        let (categories, reviews) = self.read_backup_records()?;
+
+        if let Some(parent) = json_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
 
         let images_dir = images_dir_for(json_path);
         fs::create_dir_all(&images_dir)?;
         for name in reviews.iter().filter_map(|r| r.image_path.as_deref()).filter(|p| is_local_name(p)) {
             let src = self.images.path_of(name)?;
-            if src.is_file() {
-                fs::copy(&src, images_dir.join(name))?;
+            let dst = images_dir.join(name);
+            if src.is_file() && !dst.is_file() {
+                fs::copy(&src, &dst)?;
             }
         }
 
@@ -122,8 +141,60 @@ impl Library {
             categories,
             reviews,
         };
-        fs::write(json_path, serde_json::to_vec_pretty(&file)?)?;
+        let payload = serde_json::to_vec_pretty(&file)?;
+        let tmp = json_path.with_extension("json.tmp");
+        fs::write(&tmp, &payload)?;
+        fs::rename(&tmp, json_path)?;
         Ok(json_path.to_path_buf())
+    }
+
+    /// Exporta toda la biblioteca como un único JSON v1.0 autocontenido con las imágenes
+    /// locales incrustadas como Data URLs (ideal para respaldo público en Android).
+    pub fn export_embedded_json(&self) -> Result<String> {
+        let (categories, mut reviews) = self.read_backup_records()?;
+        for rev in &mut reviews {
+            if let Some(name) = rev.image_path.as_deref() {
+                if is_local_name(name) {
+                    if let Ok((bytes, mime)) = self.images.read(name) {
+                        rev.image_path = Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)));
+                    }
+                }
+            }
+        }
+        let file = BackupFile {
+            version: BACKUP_VERSION.to_owned(),
+            export_date: Some(now_iso()),
+            categories,
+            reviews,
+        };
+        Ok(serde_json::to_string_pretty(&file)?)
+    }
+
+    /// Genera respaldo automático en `dir/valoraciones-auto-backup.json` (+ imágenes)
+    /// y conserva hasta 7 copias diarias en `dir/history/`.
+    pub fn write_auto_backup(&self, dir: &Path) -> Result<PathBuf> {
+        fs::create_dir_all(dir)?;
+        let main_path = dir.join("valoraciones-auto-backup.json");
+        self.export_to(&main_path)?;
+
+        let history_dir = dir.join("history");
+        if fs::create_dir_all(&history_dir).is_ok() {
+            let dated = history_dir.join(format!("valoraciones-{}.json", today_ymd()));
+            let _ = fs::copy(&main_path, &dated);
+            if let Ok(entries) = fs::read_dir(&history_dir) {
+                let mut files: Vec<PathBuf> = entries
+                    .filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.extension().is_some_and(|ext| ext == "json"))
+                    .collect();
+                files.sort();
+                while files.len() > MAX_AUTO_HISTORY_FILES {
+                    let oldest = files.remove(0);
+                    let _ = fs::remove_file(oldest);
+                }
+            }
+        }
+
+        Ok(main_path)
     }
 
     pub fn import_from(&mut self, json_path: &Path) -> Result<ImportSummary> {
@@ -235,7 +306,6 @@ mod tests {
     use super::*;
     use crate::db::tests::{lib, PNG};
     use crate::models::NewReview;
-    use base64::{engine::general_purpose::STANDARD, Engine as _};
 
     #[test]
     fn export_then_import_into_clean_install() {
@@ -303,5 +373,38 @@ mod tests {
         fs::write(&json, b"{\"foo\":1}").unwrap();
         let (_d, mut dst) = lib();
         assert!(dst.import_from(&json).is_err());
+    }
+
+    #[test]
+    fn embedded_backup_and_auto_backup_roundtrip() {
+        let (_d1, src) = lib();
+        let img = src.images().save(PNG).unwrap();
+        src.add_review(NewReview {
+            title: "My Mister".into(),
+            category_id: Some(1),
+            score: Some(10.0),
+            image_path: Some(img),
+            notes: Some("Obra maestra".into()),
+        })
+        .unwrap();
+
+        let embedded = src.export_embedded_json().unwrap();
+        assert!(embedded.contains("data:image/png;base64,"));
+
+        let out = tempfile::tempdir().unwrap();
+        let embedded_path = out.path().join("embedded.json");
+        fs::write(&embedded_path, embedded).unwrap();
+
+        let (_d2, mut dst) = lib();
+        let summary = dst.import_from(&embedded_path).unwrap();
+        assert_eq!(summary.reviews, 1);
+        let imported = &dst.reviews().unwrap()[0];
+        assert_eq!(imported.title, "My Mister");
+        assert!(dst.images().exists(imported.image_path.as_deref().unwrap()));
+
+        let auto_dir = out.path().join("auto");
+        let auto_path = src.write_auto_backup(&auto_dir).unwrap();
+        assert!(auto_path.is_file());
+        assert!(auto_dir.join("history").is_dir());
     }
 }
